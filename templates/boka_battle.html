@@ -15,7 +15,7 @@
       color: #333;
     }
 
-    .arena { padding: 0px 12px; display: flex; flex-direction: column; align-items: center; min-height: 450px; }
+    .arena { padding: 0px 12px 80px 12px; display: flex; flex-direction: column; align-items: center; width: 100%; }
     .bottom-area { display: flex; flex-direction: column; margin-top: 0; }
     .ready-row { position: relative; display: flex; align-items: stretch; justify-content: space-between; padding: 6px 12px; min-height: 56px; }
     .my-hand-area { padding: 4px 16px 12px 16px; display: flex; flex-direction: column; background: rgba(255,255,255,0.94); min-height: 184px; }
@@ -43,9 +43,24 @@
     .top-btn:disabled { background: #e8e8e8 !important; color: #aaa !important; border-color: #ccc !important; box-shadow: none !important; cursor: not-allowed; transform: none !important; }
 
     /* ===== 战斗区域 ===== */
-    .side { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+    /* 对手区域容器 */
+    .opponents-container { display: flex; flex-direction: column; width: 100%; gap: 10px; }
     
-    .played-area { position: relative; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; height: 140px; margin-top: 0px; margin-bottom: 0; padding-top: 10px; }
+    /* 每个对手一行 */
+    .opponent-item { 
+      display: flex; flex-direction: row; align-items: center; width: 100%; 
+      border-bottom: 1px dashed #d8d0bc; padding-bottom: 10px;
+    }
+    .opponent-item:last-child { border-bottom: none; }
+
+    /* 左侧信息，宽度和你下方头像对齐(约64px) */
+    .opponent-info { width: 64px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
+    
+    /* 右侧出牌区，占据剩余空间并居中 */
+    .opponent-item .played-area { flex: 1; height: 150px; display: flex; justify-content: center; align-items: center; margin: 0; padding: 0; position: relative; }
+    
+    /* 我的出牌区 */
+    .my-played-area { height: 150px; width: 100%; display: flex; justify-content: center; align-items: center; position: relative; padding-top: 10px; }
 
     .center-banner { font-size: 20px; font-weight: bold; color: #fff; letter-spacing: 6px; text-indent: 6px; padding: 6px 24px; border-radius: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); white-space: nowrap; margin: 10px 0 20px 0; }
     .center-banner.atk { background: radial-gradient(circle at 30% 30%, #f5b76e, #c1783b); border: 2px solid #8a4a1f; }
@@ -170,26 +185,22 @@
     <!-- 对手区（万能自适应布局） -->
     {% set opponents = players | rejectattr("is_me", "equalto", true) | list %}
     {% if opponents %}
-    <div class="opponents-container {% if opponents|length > 1 %}multi-player{% endif %}" id="opponentsContainer">
+    <div class="opponents-container">
       {% for p in opponents %}
-      <div class="opponent-item" 
-           data-side="{{ layout[p.username].side if layout and p.username in layout else 'top' }}"
-           data-index="{{ layout[p.username].index if layout and p.username in layout else 0 }}">
+      <div class="opponent-item">
         
         <div class="opponent-info" onclick="showProfile('{{ p.username }}')">
-            <div class="avatar-wrap">
-                {% if p.username.startswith('ai_') %}
-                  <img src="/static/cards/{{ p.nickname }}.PNG" onerror="this.src='/static/cards/default.PNG'">
-                {% else %}
-                  <img src="/static/avatars/{{ p.username }}.jpg" onerror="this.src='/static/avatars/default.jpg'">
-                {% endif %}
-            </div>
-            <div class="pname">{{ p.nickname }}</div>
-            <div class="hand-count">手牌 <span id="count-{{ p.username }}">{{ p.hand_count }}</span></div>
+            {% if p.username.startswith('ai_') %}
+              <img src="/static/cards/{{ p.nickname }}.PNG" style="width: 44px; height: 44px; border-radius: 10px; border: 2px solid #e8c8d0; object-fit: cover;" onerror="this.src='/static/cards/default.PNG'">
+            {% else %}
+              <img src="/static/avatars/{{ p.username }}.jpg" style="width: 44px; height: 44px; border-radius: 10px; border: 2px solid #e8c8d0; object-fit: cover;" onerror="this.src='/static/avatars/default.jpg'">
+            {% endif %}
+            <div class="pname" style="font-size: 13px; font-weight: bold; margin-top: 4px; white-space: nowrap;">{{ p.nickname }}</div>
+            <div class="hand-count" style="font-size: 11px; color: #888;">手牌 <span id="count-{{ p.username }}">{{ p.hand_count }}</span></div>
             
-            <div class="opponent-action-col" onclick="event.stopPropagation();">
-              <button class="pill-btn pill-gray" id="spectate-{{ p.username }}" onclick="switchSpectateTarget('{{ p.username }}')">观战</button>
-              <span class="pill-btn pill-pink" id="auto-tag-{{ p.username }}" style="display: none;">托管中</span>
+            <div class="opponent-action-col" style="margin-top: 4px;" onclick="event.stopPropagation();">
+              <button class="pill-btn pill-gray" id="spectate-{{ p.username }}" onclick="switchSpectateTarget('{{ p.username }}')" style="height: 22px; padding: 0 6px; font-size: 11px;">观战</button>
+              <span class="pill-btn pill-pink" id="auto-tag-{{ p.username }}" style="display: none; height: 22px; padding: 0 6px; font-size: 11px;">托管中</span>
             </div>
         </div>
 
@@ -200,13 +211,10 @@
     {% endif %}
 
     <!-- 中间比攻/比防 -->
-    <div class="center-banner atk" id="centerBanner" style="margin: 10px 0 20px 0;"></div>
+    <div class="center-banner atk" id="centerBanner" style="margin: 10px 0;"></div>
 
     <!-- 我方出牌区 -->
-    <div class="side me" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
-      <div class="played-area" id="play-myArea" style="width: 100%;"></div>
-    </div>
-  </div>
+    <div class="my-played-area" id="play-myArea"></div>
 
   <div class="bottom-area">
     <!-- 头像、提示、出战按钮（背景透明，跟上面亮卡区连成一体） -->
