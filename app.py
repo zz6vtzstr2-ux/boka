@@ -2560,12 +2560,12 @@ def _boka_ai_choose_cards(game, gp):
     pool = json_loads_safe(game.card_pool)
     
     if songjiang_card and pool:
+        pool_powers = []  # ★ 核心修复：这里必须有初始化
         for entry in pool:
             pid = entry.get("id") if isinstance(entry, dict) else entry
             pbase = CARD_BY_ID.get(pid)
             if pbase:
                 base_power = pbase["atk"] + pbase["def"]
-                # ★ 搏卡固定最高档加成
                 if pbase["name"] == "扈三娘":
                     pool_powers.append(base_power + 40)
                 elif pbase["name"] == "白胜":
