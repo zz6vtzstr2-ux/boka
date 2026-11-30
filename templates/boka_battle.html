@@ -17,20 +17,29 @@
 
     /* ===== 核心大容器 ===== */
     .arena { padding: 0px 12px; display: flex; flex-direction: column; align-items: center; min-height: 450px; }
-    /* ★ 核心：让整个底部包含出牌区和手牌区，都横向铺满并统一白底 */
+    /* ★ 核心：底部区域铺满，整块白底 */
     .bottom-area { 
-      display: flex; flex-direction: column; margin-top: 0; 
+      display: flex; flex-direction: column; 
+      margin-top: 0; 
       width: 100%; 
-      background: rgba(255,255,255,0.94); 
+      background: #ffffff; 
     }
+
+    /* ★ 核心：左侧留白 22px，刚好和你上方的对手头像纵向对齐 */
     .ready-row { 
-      position: relative; display: flex; align-items: stretch; justify-content: space-between; 
-      padding: 10px 12px 10px 22px; /* ★ 左侧 22px 刚好和上方对手对齐 */
+      position: relative; 
+      display: flex; 
+      align-items: stretch; 
+      justify-content: space-between; 
+      padding: 6px 12px 6px 22px; 
       min-height: 56px; 
     }
-    /* ★ 核心：强制撑满，不让它因为牌少而缩水 */
+
+    /* ★ 核心：手牌区强制满宽，删掉自身背景色（继承父级白底） */
     .my-hand-area { 
-      padding: 4px 16px 12px 16px; display: flex; flex-direction: column; 
+      padding: 4px 16px 12px 16px; 
+      display: flex; 
+      flex-direction: column; 
       min-height: 184px; 
       width: 100%; 
     }
@@ -189,13 +198,12 @@
     <!-- 中间比攻/比防 -->
     <div class="center-banner atk" id="centerBanner" style="margin: 10px 0;"></div>
 
-    <!-- 我方出牌区 (恢复你原来的 side me) -->
-    <div class="side me" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
-      <div class="played-area" id="play-myArea" style="width: 100%;"></div>
-    </div>
+    <!-- 我方出牌区 -->
+    <div class="my-played-area" id="play-myArea"></div>
+  </div> <!-- ★ 这里闭合 arena -->
 
   <div class="bottom-area">
-    <!-- 头像、提示、出战按钮（背景透明，跟上面亮卡区连成一体） -->
+    <!-- 头像、提示、出战按钮 -->
     <div class="ready-row" style="display: flex; align-items: center; justify-content: space-between;">
       
       <!-- 左侧：头像和托管按钮水平并排 -->
@@ -208,7 +216,6 @@
         {% endif %}
           <div class="pname" style="font-size: 14px; font-weight: bold; margin-top: 4px; text-align: center;">{{ view_nickname }}</div>
         </div>
-        <!-- 去掉 margin-left，稍微往上提一点点与头像居中 -->
         <button id="myAutoBtn" class="my-auto-btn" onclick="event.stopPropagation(); toggleMyAuto();" style="margin-bottom: 18px;">托管</button>
       </div>
       
@@ -217,12 +224,12 @@
       <button class="play-btn" id="playBtn" onclick="submitPlay()" disabled>出战</button>
     </div>
     
-    <!-- 手牌区（纯白底） -->
+    <!-- 手牌区 -->
     <div class="my-hand-area">
       <div class="hand-label">手牌 <span id="myHandCount" style="font-weight:bold; color:#b85a6a; font-size:14px;">0</span></div>
       <div class="hand-scroll" id="myHandArea"></div>
     </div>
-  </div>
+  </div> <!-- ★ 这里是 bottom-area 的闭合 -->
 
   <!-- 确认弹窗 -->
   <div id="confirmModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.55); z-index:999; justify-content:center; align-items:center;">
