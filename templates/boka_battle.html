@@ -9,13 +9,14 @@
     * { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0; width: 100%; min-height: 100vh;
-      /* ★ 核心：彻底去掉了 transparent，恢复系统自带的点击高亮 */
+      /* ★ 恢复系统点击高亮 */
       font-family: "LXGW WenKai", "Microsoft YaHei", sans-serif;
       background: radial-gradient(ellipse at center, #f5edda 0%, #d8ccb0 100%) fixed;
       color: #333;
     }
 
-    .arena { padding: 0px 12px 80px 12px; display: flex; flex-direction: column; align-items: center; width: 100%; }
+    /* ===== 核心大容器 ===== */
+    .arena { padding: 0px 12px; display: flex; flex-direction: column; align-items: center; min-height: 450px; }
     .bottom-area { display: flex; flex-direction: column; margin-top: 0; }
     .ready-row { position: relative; display: flex; align-items: stretch; justify-content: space-between; padding: 6px 12px; min-height: 56px; }
     .my-hand-area { padding: 4px 16px 12px 16px; display: flex; flex-direction: column; background: rgba(255,255,255,0.94); min-height: 184px; }
@@ -33,35 +34,25 @@
       transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
     }
     .top-btn.danger { background: #fce8ec !important; color: #b85a6a !important; border-color: #e8c8d0 !important; box-shadow: 0 2px 6px rgba(184, 90, 106, 0.2); }
-    
-    /* 悬停上浮 */
     .top-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
     .top-btn.danger:hover:not(:disabled) { background: #f8d8de !important; }
-
-    /* 按下下沉 */
     .top-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
     .top-btn:disabled { background: #e8e8e8 !important; color: #aaa !important; border-color: #ccc !important; box-shadow: none !important; cursor: not-allowed; transform: none !important; }
 
-    /* ===== 战斗区域 ===== */
-    /* 对手区域容器 */
-    .opponents-container { display: flex; flex-direction: column; width: 100%; gap: 10px; }
-    
-    /* 每个对手一行 */
-    .opponent-item { 
-      display: flex; flex-direction: row; align-items: center; width: 100%; 
-      border-bottom: 1px dashed #d8d0bc; padding-bottom: 10px;
-    }
+    /* ===== 战斗区域（2人局基础） ===== */
+    .side { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+    .side .pname { font-size: 15px; font-weight: bold; color: #4a4a4a; }
+    .side .hand-count { font-size: 12px; color: #888; }
+    .played-area { position: relative; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; height: 140px; margin-top: 0px; margin-bottom: 0; padding-top: 10px; }
+
+    /* ===== 战斗区域（3人及以上流式布局） ===== */
+    .opponents-container { display: flex; flex-direction: column; width: 100%; gap: 10px; margin-top: 5px; }
+    .opponent-item { display: flex; flex-direction: row; align-items: center; width: 100%; border-bottom: 1px dashed #d8d0bc; padding-bottom: 10px; }
     .opponent-item:last-child { border-bottom: none; }
+    .opponent-info { width: 64px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+    .opponent-item .played-area { flex: 1; height: 140px; display: flex; justify-content: center; align-items: center; margin: 0; padding: 0; position: relative; }
 
-    /* 左侧信息，宽度和你下方头像对齐(约64px) */
-    .opponent-info { width: 64px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
-    
-    /* 右侧出牌区，占据剩余空间并居中 */
-    .opponent-item .played-area { flex: 1; height: 150px; display: flex; justify-content: center; align-items: center; margin: 0; padding: 0; position: relative; }
-    
-    /* 我的出牌区 */
-    .my-played-area { height: 150px; width: 100%; display: flex; justify-content: center; align-items: center; position: relative; padding-top: 10px; }
-
+    /* ===== 中间横幅 ===== */
     .center-banner { font-size: 20px; font-weight: bold; color: #fff; letter-spacing: 6px; text-indent: 6px; padding: 6px 24px; border-radius: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); white-space: nowrap; margin: 10px 0 20px 0; }
     .center-banner.atk { background: radial-gradient(circle at 30% 30%, #f5b76e, #c1783b); border: 2px solid #8a4a1f; }
     .center-banner.def { background: radial-gradient(circle at 30% 30%, #8bc0e8, #4a7db8); border: 2px solid #2a4a7a; }
@@ -79,18 +70,13 @@
     .hero-card.loser .oval-wrap { opacity: 0.5; filter: grayscale(0.5); }
     .hero-card.new-drawn .oval-wrap { border-color: #f5c542 !important; box-shadow: 0 0 12px #f5c542, 0 0 24px rgba(245,197,66,0.6); animation: winnerBlink 1s ease-in-out 3; }
     @keyframes winnerBlink { 0%, 100% { box-shadow: 0 0 12px #f5c542, 0 0 24px rgba(245,197,66,0.6); } 50% { box-shadow: 0 0 24px #f5c542, 0 0 48px rgba(245,197,66,0.9); } }
+    
     .qmark-card { position: relative; width: 100px; height: 140px; flex-shrink: 0; }
     .qmark-card .qmark-wrap { width: 100%; height: calc(100% - 22px); border-radius: 50% 50% 50% 50% / 55% 55% 45% 45%; background: radial-gradient(circle at 30% 30%, #3a4a5a, #1a2a3a); border: 4px solid #c8b878; display: flex; align-items: center; justify-content: center; }
     .qmark-card .qmark-wrap::before { content: "?"; font-size: 56px; color: #e8d8a0; font-weight: bold; }
 
     /* ===== 出战按钮 ===== */
-    .play-btn {
-      width: 60px; height: 60px; border-radius: 12px; border: none; background: #5bb8e8; color: #fff;
-      font-size: 16px; font-weight: bold; cursor: pointer; flex-shrink: 0; font-family: inherit;
-      display: flex; align-items: center; justify-content: center; padding: 0;
-      box-shadow: 0 4px 10px rgba(91,184,232,0.4);
-      transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
-    }
+    .play-btn { width: 60px; height: 60px; border-radius: 12px; border: none; background: #5bb8e8; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; flex-shrink: 0; font-family: inherit; display: flex; align-items: center; justify-content: center; padding: 0; box-shadow: 0 4px 10px rgba(91,184,232,0.4); transition: transform 0.15s, background 0.15s, box-shadow 0.15s; }
     .play-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(91,184,232,0.5); }
     .play-btn:active:not(:disabled) { transform: translateY(1px); background: #4aa8d8; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
     .play-btn:disabled { background: #ccc; cursor: not-allowed; box-shadow: none; }
@@ -99,39 +85,23 @@
     .my-avatar-block { display: flex; flex-direction: column; align-items: center; }
     .my-avatar-block img { width: 50px; height: 50px; border-radius: 10px; border: 2px solid #5bb8e8; background: #fff; object-fit: cover; }
     .my-avatar-block .pname { font-size: 14px; font-weight: bold; margin-top: 4px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    
     .combo-info { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: center; font-size: 14px; color: #666; }
     .hand-label { font-size: 12px; color: #888; padding-left: 4px; margin-bottom: 0; }
 
     /* ===== 侧边胶囊按钮 ===== */
-    .pill-btn {
-      height: 28px; padding: 0 12px; border-radius: 8px; border: 1px solid #ddd;
-      font-size: 13px; font-weight: bold; font-family: inherit; display: flex; align-items: center; justify-content: center; white-space: nowrap; letter-spacing: 1px;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
-      transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
-    }
+    .pill-btn { height: 28px; padding: 0 12px; border-radius: 8px; border: 1px solid #ddd; font-size: 13px; font-weight: bold; font-family: inherit; display: flex; align-items: center; justify-content: center; white-space: nowrap; letter-spacing: 1px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08); transition: transform 0.15s, background 0.15s, box-shadow 0.15s; }
     .pill-btn.pill-pink { background: #fce8ec; color: #b85a6a; border-color: #e8c8d0; cursor: pointer; }
     .pill-btn.pill-gray { background: #ffffff; color: #666; cursor: pointer; }
     .pill-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15); }
     .pill-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); }
-    /* ★ 核心：彻底禁用置灰状态下的物理反馈 */
-    .pill-btn:disabled:active, 
-    .pill-btn:disabled:hover {
-      transform: none !important;
-      box-shadow: none !important;
-      background-color: #e8e8e8 !important;
-    }
+    .pill-btn:disabled:active, .pill-btn:disabled:hover { transform: none !important; box-shadow: none !important; background-color: #e8e8e8 !important; }
     .pill-btn:disabled { background: #e8e8e8 !important; color: #aaa !important; border-color: #ccc !important; cursor: not-allowed; box-shadow: none !important; }
 
     /* ===== 我的托管按钮 ===== */
-    .my-auto-btn {
-      background: #fce8ec; color: #b85a6a; border: 1px solid #e8c8d0; border-radius: 8px;
-      height: 32px; padding: 0 18px; font-size: 14px; font-weight: bold; cursor: pointer; font-family: inherit; letter-spacing: 1px; white-space: nowrap;
-      box-shadow: 0 2px 6px rgba(184, 90, 106, 0.15);
-      transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
-    }
+    .my-auto-btn { background: #fce8ec; color: #b85a6a; border: 1px solid #e8c8d0; border-radius: 8px; height: 32px; padding: 0 18px; font-size: 14px; font-weight: bold; cursor: pointer; font-family: inherit; letter-spacing: 1px; white-space: nowrap; box-shadow: 0 2px 6px rgba(184, 90, 106, 0.15); transition: transform 0.15s, background 0.15s, box-shadow 0.15s; }
     .my-auto-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(184, 90, 106, 0.25); }
     .my-auto-btn:active { transform: translateY(1px); box-shadow: 0 1px 2px rgba(184, 90, 106, 0.05); }
-  
   </style>
 </head>
 <body>
@@ -152,14 +122,37 @@
   </div>
 
   <div class="arena">
-    <!-- 对手区（万能自适应布局） -->
+    <!-- 对手区 -->
     {% set opponents = players | rejectattr("is_me", "equalto", true) | list %}
-    {% if opponents %}
-    <div class="opponents-container">
+    
+    {% if opponents|length == 1 %}
+      <!-- ★ 2人局：原封不动 -->
       {% for p in opponents %}
-      <div class="opponent-item">
-        
-        <div class="opponent-info" onclick="showProfile('{{ p.username }}')">
+      <div class="side ai" style="width: 100%; display: flex; flex-direction: column; align-items: center; margin-top: 5px;">
+        <div style="position: relative; display: flex; flex-direction: column; align-items: center;" onclick="showProfile('{{ p.username }}')">
+          {% if p.username.startswith('ai_') %}
+            <img src="/static/cards/{{ p.nickname }}.PNG" style="width: 50px !important; height: 50px !important; border-radius: 10px; border: 2px solid #e8c8d0; object-fit: cover; background: #fffdf5;" onerror="this.src='/static/cards/default.PNG'">
+          {% else %}
+            <img src="/static/avatars/{{ p.username }}.jpg" style="width: 50px !important; height: 50px !important; border-radius: 10px; border: 2px solid #e8c8d0; object-fit: cover;" onerror="this.src='/static/avatars/default.jpg'">
+          {% endif %}
+          <div class="pname" style="font-size: 14px; font-weight: bold; margin-top: 4px; white-space: nowrap; color: #4a4a4a;">{{ p.nickname }}</div>
+          <div class="hand-count" style="font-size: 12px; color: #888; margin-top: 2px;">手牌 <span id="count-{{ p.username }}">{{ p.hand_count }}</span></div>
+          
+          <div class="opponent-action-col" style="position: absolute; left: 100%; margin-left: 8px; top: 5px; display: flex; flex-direction: column; gap: 6px;" onclick="event.stopPropagation();">
+            <button class="pill-btn pill-gray" id="spectate-{{ p.username }}" onclick="switchSpectateTarget('{{ p.username }}')">观战</button>
+            <span class="pill-btn pill-pink" id="auto-tag-{{ p.username }}" style="display: none;">托管中</span>
+          </div>
+        </div>
+        <div class="played-area" id="play-{{ p.username }}" style="width: 100%;"></div>
+      </div>
+      {% endfor %}
+
+    {% elif opponents %}
+      <!-- ★ 3人及以上局：左侧信息，右侧出牌 -->
+      <div class="opponents-container">
+        {% for p in opponents %}
+        <div class="opponent-item">
+          <div class="opponent-info" onclick="showProfile('{{ p.username }}')">
             {% if p.username.startswith('ai_') %}
               <img src="/static/cards/{{ p.nickname }}.PNG" style="width: 44px; height: 44px; border-radius: 10px; border: 2px solid #e8c8d0; object-fit: cover;" onerror="this.src='/static/cards/default.PNG'">
             {% else %}
@@ -172,19 +165,20 @@
               <button class="pill-btn pill-gray" id="spectate-{{ p.username }}" onclick="switchSpectateTarget('{{ p.username }}')" style="height: 22px; padding: 0 6px; font-size: 11px;">观战</button>
               <span class="pill-btn pill-pink" id="auto-tag-{{ p.username }}" style="display: none; height: 22px; padding: 0 6px; font-size: 11px;">托管中</span>
             </div>
+          </div>
+          <div class="played-area" id="play-{{ p.username }}"></div>
         </div>
-
-        <div class="played-area" id="play-{{ p.username }}"></div>
+        {% endfor %}
       </div>
-      {% endfor %}
-    </div>
     {% endif %}
 
     <!-- 中间比攻/比防 -->
     <div class="center-banner atk" id="centerBanner" style="margin: 10px 0;"></div>
 
-    <!-- 我方出牌区 -->
-    <div class="my-played-area" id="play-myArea"></div>
+    <!-- 我方出牌区 (恢复你原来的 side me) -->
+    <div class="side me" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+      <div class="played-area" id="play-myArea" style="width: 100%;"></div>
+    </div>
 
   <div class="bottom-area">
     <!-- 头像、提示、出战按钮（背景透明，跟上面亮卡区连成一体） -->
@@ -922,15 +916,9 @@
     }
 
     async function exitResult() {
-      const res = await fetch(`/boka/room/${roomCode}/quit`, { method: 'POST' });
-      const data = await res.json();
-      if (data.action === 'return_to_room') {
-        window.location.href = '/boka/room/' + roomCode; // 游荡者退回房间页
-      } else if (data.action === 'return_to_battle') {
-        window.location.href = '/boka/room/' + roomCode + '/battle'; // 座位上的人退回自己的座位
-      } else {
-        window.location.href = '/boka'; // 正常退出回大厅
-      }
+      await fetch(`/boka/room/${roomCode}/quit`, { method: 'POST' });
+      // ★ 打完后点击退出，一律回到房间准备页
+      window.location.href = '/boka/room/' + roomCode; 
     }
 
     function quitGame() { document.getElementById('quitModal').style.display = 'flex'; }
@@ -938,15 +926,9 @@
     
     async function doQuit() { 
       closeQuitModal(); 
-      const res = await fetch(`/boka/room/${roomCode}/quit`, { method: 'POST' }); 
-      const data = await res.json();
-      if (data.action === 'return_to_room') {
-        window.location.href = '/boka/room/' + roomCode; 
-      } else if (data.action === 'return_to_battle') {
-        window.location.href = '/boka/room/' + roomCode + '/battle'; 
-      } else {
-        window.location.href = '/boka'; 
-      }
+      await fetch(`/boka/room/${roomCode}/quit`, { method: 'POST' }); 
+      // ★ 顶部退出，也直接回房间页
+      window.location.href = '/boka/room/' + roomCode; 
     }
     
     // ===== 记录功能 =====
