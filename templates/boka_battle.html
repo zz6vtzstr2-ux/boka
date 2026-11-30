@@ -17,9 +17,23 @@
 
     /* ===== 核心大容器 ===== */
     .arena { padding: 0px 12px; display: flex; flex-direction: column; align-items: center; min-height: 450px; }
-    .bottom-area { display: flex; flex-direction: column; margin-top: 0; }
-    .ready-row { position: relative; display: flex; align-items: stretch; justify-content: space-between; padding: 6px 12px; min-height: 56px; }
-    .my-hand-area { padding: 4px 16px 12px 16px; display: flex; flex-direction: column; background: rgba(255,255,255,0.94); min-height: 184px; }
+    /* ★ 核心：让整个底部包含出牌区和手牌区，都横向铺满并统一白底 */
+    .bottom-area { 
+      display: flex; flex-direction: column; margin-top: 0; 
+      width: 100%; 
+      background: rgba(255,255,255,0.94); 
+    }
+    .ready-row { 
+      position: relative; display: flex; align-items: stretch; justify-content: space-between; 
+      padding: 10px 12px 10px 22px; /* ★ 左侧 22px 刚好和上方对手对齐 */
+      min-height: 56px; 
+    }
+    /* ★ 核心：强制撑满，不让它因为牌少而缩水 */
+    .my-hand-area { 
+      padding: 4px 16px 12px 16px; display: flex; flex-direction: column; 
+      min-height: 184px; 
+      width: 100%; 
+    }
     .hand-scroll { display: flex; flex-wrap: wrap; gap: 12px; align-content: flex-start; justify-content: center; padding: 4px 0; min-height: 150px; }
 
     /* ===== 顶部状态栏 ===== */
@@ -182,7 +196,7 @@
 
   <div class="bottom-area">
     <!-- 头像、提示、出战按钮（背景透明，跟上面亮卡区连成一体） -->
-    <div class="ready-row" style="display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; min-height: 56px;">
+    <div class="ready-row" style="display: flex; align-items: center; justify-content: space-between;">
       
       <!-- 左侧：头像和托管按钮水平并排 -->
       <div style="display: flex; align-items: center; gap: 0px;">
