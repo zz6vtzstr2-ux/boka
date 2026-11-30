@@ -66,7 +66,21 @@
     .side { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
     .side .pname { font-size: 15px; font-weight: bold; color: #4a4a4a; }
     .side .hand-count { font-size: 12px; color: #888; }
+    /* 原有的代码保留 */
     .played-area { position: relative; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; height: 140px; margin-top: 0px; margin-bottom: 0; padding-top: 10px; }
+
+    /* ★ 新增：给我的专属出牌区上锁，固定高度，绝不塌陷，绝不撑开！ */
+    #play-myArea {
+      height: 160px !important; /* 给足 160px 的高度（卡牌140+留白20） */
+      width: 100% !important;
+      display: flex !important;
+      justify-content: center !important;
+      align-items: flex-end !important; /* 让卡牌贴着底部显示 */
+      padding-bottom: 10px !important;
+      flex-wrap: nowrap !important; /* 强制不换行 */
+      overflow-x: auto !important; /* 如果牌太多（比如八虎骑），允许左右滑动，防止把页面撑高 */
+      overflow-y: hidden !important;
+    }
 
     /* ===== 战斗区域（3人及以上流式布局） ===== */
     .opponents-container { display: flex; flex-direction: column; width: 100%; gap: 10px; margin-top: 5px; }
@@ -199,8 +213,9 @@
     <div class="center-banner atk" id="centerBanner" style="margin: 10px 0;"></div>
 
     <!-- 我方出牌区 -->
-    <div class="my-played-area" id="play-myArea"></div>
-  </div> <!-- ★ 这里闭合 arena -->
+    <div class="side me" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+      <div id="play-myArea"></div>
+    </div>
 
   <div class="bottom-area">
     <!-- 头像、提示、出战按钮 -->
