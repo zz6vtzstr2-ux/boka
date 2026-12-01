@@ -3009,6 +3009,14 @@ def finish_boka_game(game, alive):
         g.score_change = new_score - old_score
         u.score = new_score
 
+        # ★ 新增：结算建材
+        # 计算这一局有几个真人
+        real_count = sum(1 for p in rank_order if not p.username.startswith("ai_"))
+        is_pure_ai = (real_count == 1)
+        mat_gained = 10 if is_pure_ai else 50
+        
+        u.materials = (u.materials or 0) + mat_gained
+
         u.boka_total_games = (u.boka_total_games or 0) + 1
         u.boka_total_score = (u.boka_total_score or 0) + g.score_change
        
@@ -3407,7 +3415,7 @@ def boka_battle_state(room_code):
     for g in gps:
         h_count = snapshot.get(g.username, len(json_loads_safe(g.hand))) if use_snapshot else len(json_loads_safe(g.hand))
         
-        # ★ 核心：计算出该玩家的状态和名次
+        # ★ 新增：判断淘汰与名次
         is_out = g.surrendered or h_count == 0
         rank = g.rank or g.surrendered_rank or g.finished_order or ''
 
@@ -3417,14 +3425,20 @@ def boka_battle_state(room_code):
             "is_me": g.username == me.username, 
             "is_auto": g.is_auto,
             "seat": g.id,
-            "is_out": is_out,
-            "rank": rank
+            "is_out": is_out,   # ★ 新增
+            "rank": rank        # ★ 新增
         })
 
     all_ranks_data = []
     if game.finished_at:
         all_gps = BokaGamePlayer.query.filter_by(game_id=game.id).all()
         all_gps.sort(key=lambda x: x.rank or 99)
+        
+        # 计算这局有几个真人
+        real_count = sum(1 for p in all_gps if not p.username.startswith("ai_"))
+        is_pure_ai = (real_count == 1)
+        mat_val = 10 if is_pure_ai else 50
+
         for g in all_gps:
             if g.username.startswith("ai_"):
                 all_ranks_data.append({
@@ -3435,7 +3449,8 @@ def boka_battle_state(room_code):
             else:
                 all_ranks_data.append({
                     "username": g.username, "nickname": g.nickname or g.username,
-                    "rank": g.rank, "score_change": g.score_change or 0, "materials": 50, 
+                    "rank": g.rank, "score_change": g.score_change or 0, 
+                    "materials": mat_val, # ★ 用真实值替换了写死的 50
                     "is_me": g.username == me.username,
                 })
     
