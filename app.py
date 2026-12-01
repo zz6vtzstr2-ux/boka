@@ -3406,12 +3406,19 @@ def boka_battle_state(room_code):
     players_info = []
     for g in gps:
         h_count = snapshot.get(g.username, len(json_loads_safe(g.hand))) if use_snapshot else len(json_loads_safe(g.hand))
+        
+        # ★ 核心：计算出该玩家的状态和名次
+        is_out = g.surrendered or h_count == 0
+        rank = g.rank or g.surrendered_rank or g.finished_order or ''
+
         players_info.append({
             "username": g.username, "nickname": g.nickname or g.username,
             "hand_count": h_count, "locked": g.locked, 
-            "is_me": g.username == me.username, # ★ 视角核心
+            "is_me": g.username == me.username, 
             "is_auto": g.is_auto,
-            "seat": g.id
+            "seat": g.id,
+            "is_out": is_out,
+            "rank": rank
         })
 
     all_ranks_data = []
