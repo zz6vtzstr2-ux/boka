@@ -141,6 +141,25 @@
     .my-auto-btn { background: #fce8ec; color: #b85a6a; border: 1px solid #e8c8d0; border-radius: 8px; height: 32px; padding: 0 18px; font-size: 14px; font-weight: bold; cursor: pointer; font-family: inherit; letter-spacing: 1px; white-space: nowrap; box-shadow: 0 2px 6px rgba(184, 90, 106, 0.15); transition: transform 0.15s, background 0.15s, box-shadow 0.15s; }
     .my-auto-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(184, 90, 106, 0.25); }
     .my-auto-btn:active { transform: translateY(1px); box-shadow: 0 1px 2px rgba(184, 90, 106, 0.05); }
+  
+    /* ★ 淘汰印章样式 */
+    .eliminated-stamp {
+      border: 3px solid #b85a6a;
+      color: #b85a6a;
+      font-size: 24px;
+      font-weight: 900;
+      padding: 10px 20px;
+      border-radius: 8px;
+      transform: rotate(-12deg);
+      display: inline-block;
+      opacity: 0.85;
+      text-align: center;
+      line-height: 1.2;
+      letter-spacing: 2px;
+      box-shadow: 0 0 10px rgba(184,90,106,0.3) inset;
+      background: rgba(255, 255, 255, 0.8);
+    }
+  
   </style>
 </head>
 <body>
@@ -361,7 +380,7 @@
     function renderPlayedCards(data, elapsed) {
       const myArea = document.getElementById('play-myArea');
       
-      // 1. 只有在选牌阶段，且自己没锁定，才清空桌面
+      // 1. 选牌阶段清空桌面
       if (data.phase === 'selecting' && !locked) {
           myArea.innerHTML = '';
           playersData.forEach(p => {
@@ -373,22 +392,17 @@
           return; 
       }
 
-      // 2. 纯时间轴判断
       let renderPhase = 'qmark';
-      if (elapsed >= TIME_REVEAL && elapsed < TIME_RESOLVE) {
-          renderPhase = 'face';
-      } else if (elapsed >= TIME_RESOLVE) {
-          renderPhase = 'result';
-      }
+      if (elapsed >= TIME_REVEAL && elapsed < TIME_RESOLVE) renderPhase = 'face';
+      else if (elapsed >= TIME_RESOLVE) renderPhase = 'result';
 
       const allLoser = data.all_loser || false;
-      
       let lastRound = null;
       if (data.history && data.history.length > 0) {
           lastRound = data.history[data.history.length - 1];
       }
 
-      // 3. 渲染对手（AI / 真人）
+      // 3. 渲染对手
       playersData.forEach(p => {
         if (p.username === myUsername) return;
         const area = document.getElementById(`play-${p.username}`);
@@ -396,10 +410,11 @@
 
         area.innerHTML = '';
         
-        // ★ 新增：获取对手的实时状态，判断是否淘汰
+        // ★ 印章：对手已淘汰
         const pInfo = data.players_info ? data.players_info.find(x => x.username === p.username) : null;
-        if (pInfo && pInfo.hand_count === 0) {
-            area.innerHTML = `<div style="color: #aaa; font-weight: bold; font-size: 14px; margin-top: 40px;">已淘汰</div>`;
+        if (pInfo && pInfo.is_out) {
+            const rankText = pInfo.rank ? `第${pInfo.rank}名` : '';
+            area.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>${rankText}</div></div>`;
             return;
         }
 
@@ -424,12 +439,11 @@
       // 4. 渲染自己
       myArea.innerHTML = '';
       
-      // ★ 新增：判断自己是否淘汰
+      // ★ 印章：自己已淘汰
       const meInfo = data.players_info ? data.players_info.find(x => x.is_me) : null;
-      if (meInfo && meInfo.hand_count === 0) {
-          // 如果后端有传名次就显示，没有就只显示淘汰
-          const rankText = meInfo.rank ? ` 第${meInfo.rank}名` : '';
-          myArea.innerHTML = `<div style="color: #b85a6a; font-weight: bold; font-size: 18px; margin-top: 40px;">已淘汰${rankText}</div>`;
+      if (meInfo && meInfo.is_out) {
+          const rankText = meInfo.rank ? `第${meInfo.rank}名` : '';
+          myArea.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>${rankText}</div></div>`;
           return;
       }
 
@@ -1137,9 +1151,9 @@
         // （pollState 已放宽 elapsed === -1 条件）
         await pollState();
       } else {
-        // ★ 游戏未结束：给弃卡者弹“确认”淘汰提示（非“确认退出”）
+        // ★ 游戏未结束：手牌清空，等待轮询刷出印章
         const handArea = document.getElementById('myHandArea');
-        handArea.innerHTML = `<div style="color: #b85a6a; font-weight: bold; font-size: 16px; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">你已淘汰，第 ${data.rank} 名</div>`;
+        handArea.innerHTML = ''; // ★ 彻底清空手牌区，不显示文字
         document.getElementById('myHandCount').textContent = "0";
         document.getElementById('playBtn').disabled = true;
         document.getElementById('playBtn').textContent = '观战';
