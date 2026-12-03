@@ -3415,9 +3415,17 @@ def boka_battle_state(room_code):
     for g in gps:
         h_count = snapshot.get(g.username, len(json_loads_safe(g.hand))) if use_snapshot else len(json_loads_safe(g.hand))
         
-        # ★ 新增：判断淘汰与名次
+        # ★ 核心修复：判断淘汰与名次
         is_out = g.surrendered or h_count == 0
-        rank = g.rank or g.surrendered_rank or g.finished_order or ''
+        
+        # 优先取最终结算名次或弃卡名次
+        rank = g.rank or g.surrendered_rank
+        # 如果是自然出局（手牌打空），需要用 总人数 - 出局顺序 + 1 来算当前名次
+        if not rank and g.finished_order:
+            rank = len(gps) - g.finished_order + 1
+            
+        if not rank:
+            rank = ''
 
         players_info.append({
             "username": g.username, "nickname": g.nickname or g.username,
@@ -3425,8 +3433,8 @@ def boka_battle_state(room_code):
             "is_me": g.username == me.username, 
             "is_auto": g.is_auto,
             "seat": g.id,
-            "is_out": is_out,   # ★ 新增
-            "rank": rank        # ★ 新增
+            "is_out": is_out,
+            "rank": rank
         })
 
     all_ranks_data = []
