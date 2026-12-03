@@ -380,18 +380,7 @@
     function renderPlayedCards(data, elapsed) {
       const myArea = document.getElementById('play-myArea');
       
-      // 1. 选牌阶段清空桌面
-      if (data.phase === 'selecting' && !locked) {
-          myArea.innerHTML = '';
-          playersData.forEach(p => {
-             if (p.username !== myUsername) {
-                 const area = document.getElementById(`play-${p.username}`);
-                 if (area) area.innerHTML = '';
-             }
-          });
-          return; 
-      }
-
+      // 当前时间轴阶段
       let renderPhase = 'qmark';
       if (elapsed >= TIME_REVEAL && elapsed < TIME_RESOLVE) renderPhase = 'face';
       else if (elapsed >= TIME_RESOLVE) renderPhase = 'result';
@@ -402,22 +391,28 @@
           lastRound = data.history[data.history.length - 1];
       }
 
-      // 3. 渲染对手
+      // ================= 1. 渲染对手 =================
       playersData.forEach(p => {
         if (p.username === myUsername) return;
         const area = document.getElementById(`play-${p.username}`);
         if (!area) return;
 
-        area.innerHTML = '';
-        
-        // ★ 印章：对手已淘汰
         const pInfo = data.players_info ? data.players_info.find(x => x.username === p.username) : null;
+        
+        // ★ 核心修复：如果对手被淘汰，直接盖章，无视一切阶段，永久显示
         if (pInfo && pInfo.is_out) {
             const rankText = pInfo.rank ? `第${pInfo.rank}名` : '';
             area.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>${rankText}</div></div>`;
-            return;
+            return; // 拦截，不再执行后面的代码
         }
 
+        // 对手还活着：正常走选牌/出牌逻辑
+        if (data.phase === 'selecting' && !locked) {
+            area.innerHTML = '';
+            return; 
+        }
+
+        area.innerHTML = '';
         if (renderPhase === 'qmark') {
           area.appendChild(makeQmarkCard());
         } else {
@@ -436,17 +431,23 @@
         }
       });
 
-      // 4. 渲染自己
-      myArea.innerHTML = '';
-      
-      // ★ 印章：自己已淘汰
+      // ================= 2. 渲染自己 =================
       const meInfo = data.players_info ? data.players_info.find(x => x.is_me) : null;
+      
+      // ★ 核心修复：如果自己被淘汰，直接盖章，无视一切阶段，永久显示
       if (meInfo && meInfo.is_out) {
           const rankText = meInfo.rank ? `第${meInfo.rank}名` : '';
           myArea.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>${rankText}</div></div>`;
+          return; // 拦截，不再执行自己的出牌逻辑
+      }
+
+      // 我还活着：正常走选牌/出牌逻辑
+      if (data.phase === 'selecting' && !locked) {
+          myArea.innerHTML = '';
           return;
       }
 
+      myArea.innerHTML = '';
       if (renderPhase === 'qmark') {
         myArea.appendChild(makeQmarkCard());
       } else {
