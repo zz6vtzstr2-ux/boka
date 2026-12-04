@@ -2590,8 +2590,17 @@ def _boka_ai_choose_cards(game, gp):
                 
                 gp.hand = json_dumps_safe(new_hand_ids)
                 game.card_pool = json_dumps_safe(pool)
-                db.session.commit()
+
+                # ★ 核心新增：往 history 里塞一条抽卡记录（不带牌名，保持盲抽）
+                history = json_loads_safe(game.history)
+                history.append({
+                    "round": game.round_no,
+                    "dim": "draw",
+                    "username": gp.username
+                })
+                game.history = json_dumps_safe(history)
                 
+                db.session.commit()
                 return _boka_ai_choose_cards(game, gp)
 
     used_ids = set()
