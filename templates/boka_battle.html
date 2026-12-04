@@ -380,18 +380,20 @@
     function renderPlayedCards(data, elapsed) {
       const myArea = document.getElementById('play-myArea');
       
-      // 当前时间轴阶段
       let renderPhase = 'qmark';
       if (elapsed >= TIME_REVEAL && elapsed < TIME_RESOLVE) renderPhase = 'face';
       else if (elapsed >= TIME_RESOLVE) renderPhase = 'result';
 
-      const allLoser = data.all_loser || false;
-      let lastRound = null;
-      if (data.history && data.history.length > 0) {
-          lastRound = data.history[data.history.length - 1];
-      }
+      // ★ 核心修复 1：判断当前是否在亮牌环节（前 8 秒），是的话绝不盖章
+      const isRevealing = (elapsed >= 0 && elapsed < TIME_UPDATE);
 
-      // ================= 1. 渲染对手 =================
+      const allLoser = data.all_loser || false;
+      let lastRound = (data.history && data.history.length > 0) ? data.history[data.history.length - 1] : null;
+      
+      // ★ 核心新增：提取本轮的抽卡记录
+      const currentRoundDraws = (data.history || []).filter(h => h.round === data.round_no && h.dim === 'draw');
+
+      // 渲染对手
       playersData.forEach(p => {
         if (p.username === myUsername) return;
         const area = document.getElementById(`play-${p.username}`);
@@ -399,30 +401,32 @@
 
         const pInfo = data.players_info ? data.players_info.find(x => x.username === p.username) : null;
         
-        // ★ 核心修复：如果对手被淘汰，直接盖章，无视一切阶段，永久显示
-        if (pInfo && pInfo.is_out) {
-            const rankText = pInfo.rank ? `第${pInfo.rank}名` : '';
-            area.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>${rankText}</div></div>`;
-            return; // 拦截，不再执行后面的代码
-        }
-
-        // 对手还活着：正常走选牌/出牌逻辑
-        if (data.phase === 'selecting' && !locked) {
+        // ★ 优先级 1：AI抽卡展示动画（0~2秒期间，亮出宋江）
+        const hasDrawn = currentRoundDraws.find(h => h.username === p.username);
+        if (hasDrawn && elapsed >= 0 && elapsed < 2.0) {
             area.innerHTML = '';
+            const sjCard = { name: '宋江', atk: '-', def: '-' };
+            const cardDiv = makeHeroCard(sjCard, 'new-drawn');
+            cardDiv.style.transform = 'scale(0.8)'; // 稍微缩小一点
+            area.appendChild(cardDiv);
             return; 
         }
 
+        // ★ 优先级 2：淘汰印章（只有在非亮牌期才显示）
+        if (pInfo && pInfo.is_out && !isRevealing) {
+            const rankText = pInfo.rank ? `第${pInfo.rank}名` : '';
+            area.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>${rankText}</div></div>`;
+            return; 
+        }
+
+        // ★ 优先级 3：正常出牌
+        if (data.phase === 'selecting' && !locked) { area.innerHTML = ''; return; }
         area.innerHTML = '';
         if (renderPhase === 'qmark') {
           area.appendChild(makeQmarkCard());
         } else {
           const playedObj = data.all_played ? data.all_played[p.username] : null;
-          let cls = '';
-          if (renderPhase === 'result' && lastRound) {
-              const isWin = lastRound.winners.includes(p.username);
-              cls = allLoser ? 'loser' : (isWin ? 'winner' : 'loser');
-          }
-          
+          let cls = (renderPhase === 'result' && lastRound) ? (allLoser ? 'loser' : (lastRound.winners.includes(p.username) ? 'winner' : 'loser')) : '';
           if (playedObj && playedObj.cards) {
             playedObj.cards.forEach(subC => area.appendChild(makeHeroCard(subC, cls)));
           } else {
@@ -431,33 +435,23 @@
         }
       });
 
-      // ================= 2. 渲染自己 =================
+      // 渲染自己
       const meInfo = data.players_info ? data.players_info.find(x => x.is_me) : null;
       
-      // ★ 核心修复：如果自己被淘汰，直接盖章，无视一切阶段，永久显示
-      if (meInfo && meInfo.is_out) {
+      // ★ 核心修复 1：自己的印章也要等亮牌结束才显示
+      if (meInfo && meInfo.is_out && !isRevealing) {
           const rankText = meInfo.rank ? `第${meInfo.rank}名` : '';
           myArea.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>${rankText}</div></div>`;
-          return; // 拦截，不再执行自己的出牌逻辑
-      }
-
-      // 我还活着：正常走选牌/出牌逻辑
-      if (data.phase === 'selecting' && !locked) {
-          myArea.innerHTML = '';
           return;
       }
-
+      
+      if (data.phase === 'selecting' && !locked) { myArea.innerHTML = ''; return; }
       myArea.innerHTML = '';
       if (renderPhase === 'qmark') {
         myArea.appendChild(makeQmarkCard());
       } else {
         const playedObj = data.all_played ? data.all_played[myUsername] : null;
-        let cls = '';
-        if (renderPhase === 'result' && lastRound) {
-            const isWin = lastRound.winners.includes(myUsername);
-            cls = allLoser ? 'loser' : (isWin ? 'winner' : 'loser');
-        }
-        
+        let cls = (renderPhase === 'result' && lastRound) ? (allLoser ? 'loser' : (lastRound.winners.includes(myUsername) ? 'winner' : 'loser')) : '';
         if (playedObj && playedObj.cards) {
           playedObj.cards.forEach(subC => myArea.appendChild(makeHeroCard(subC, cls)));
         } else {
@@ -835,6 +829,25 @@
                 }
               });
 
+              // ★ 核心新增：自然淘汰时的弹窗确认（就加在这后面）
+              const meInfo = data.players_info.find(x => x.is_me);
+              if (meInfo && meInfo.is_out && !isSpectator && data.phase === 'selecting' && !window.eliminatedShown) {
+                  window.eliminatedShown = true;
+                  document.getElementById('confirmMsg').textContent = `你已被淘汰，最终第 ${meInfo.rank} 名。可以留在房间观战。`;
+                  
+                  const btns2 = document.querySelectorAll('#confirmModal button');
+                  btns2[0].textContent = '确认';
+                  btns2[0].style.background = '#5bb8e8'; btns2[0].style.color = '#fff'; btns2[0].style.border = 'none'; 
+                  btns2[0].style.flex = '1';
+                  btns2[1].style.display = 'none';
+                  
+                  document.getElementById('confirmModal').style.display = 'flex';
+                  btns2[0].onclick = () => { 
+                      document.getElementById('confirmModal').style.display = 'none'; 
+                      btns2[1].style.display = '';
+                  };
+              }
+
               if (isSpectator) {
                   const targetInfo = data.players_info.find(p => p.username === spectateTarget);
                   if (targetInfo && targetInfo.hand_count === 0 && !window.spectateEliminatedShown) {
@@ -1010,39 +1023,23 @@
 
     function renderRecord() {
       const el = document.getElementById('recordContent');
-      if (!lastHistory || lastHistory.length === 0) {
-        el.innerHTML = '暂无对局记录';
-        return;
-      }
-
+      if (!lastHistory || lastHistory.length === 0) { el.innerHTML = '暂无对局记录'; return; }
       let displayHistory = lastHistory;
-      if (currentPhase === 'revealing' && currentElapsed < TIME_RESOLVE) {
-        displayHistory = lastHistory.slice(0, -1);
-      }
+      if (currentPhase === 'revealing' && currentElapsed < TIME_RESOLVE) displayHistory = lastHistory.slice(0, -1);
+      if (displayHistory.length === 0) { el.innerHTML = '暂无对局记录'; return; }
 
-      if (displayHistory.length === 0) {
-        el.innerHTML = '暂无对局记录';
-        return;
-      }
-
-      const allUsernames = [...new Set(displayHistory.flatMap(h => h.played.map(p => p.username)))];
-      
-      // ★ 核心修改：如果是观战，从玩家列表中找出被观战者的用户名；否则是自己
+      const allUsernames = [...new Set(displayHistory.flatMap(h => h.played ? h.played.map(p => p.username) : [h.username]))];
       let currentViewUsername = myUsername;
       if (isSpectator) {
           const targetPlayer = playersData.find(p => p.is_me);
-          if (targetPlayer) {
-              currentViewUsername = targetPlayer.username;
-          }
+          if (targetPlayer) currentViewUsername = targetPlayer.username;
       }
 
       let html = `<table style="width:100%; border-collapse:collapse; font-size:13px; text-align:center;">
-          <thead><tr>
-          <th style="padding:8px 6px; color:#8a6d1f; background:#fdf6d8;">轮次</th>`;
+          <thead><tr><th style="padding:8px 6px; color:#8a6d1f; background:#fdf6d8;">轮次</th>`;
       allUsernames.forEach(u => {
         const pInfo = playersData.find(x => x.username === u);
         const name = pInfo ? pInfo.nickname : u;
-        // 如果表头是当前视角玩家，给表头也标红方便辨认
         const isMeHeader = (u === currentViewUsername);
         const headerColor = isMeHeader ? '#b85a6a' : '#8a6d1f';
         html += `<th style="padding:8px 6px; color:${headerColor}; background:#fdf6d8;">${name}${isMeHeader ? '(我)' : ''}</th>`;
@@ -1050,46 +1047,37 @@
       html += `<th style="padding:8px 6px; color:#8a6d1f; background:#fdf6d8;">赢家</th></tr></thead><tbody>`;
 
       displayHistory.forEach(h => {
+        // ★ 核心新增：抽卡记录单独渲染一行
+        if (h.dim === 'draw') {
+            html += `<tr><td style="padding:8px 6px; color:#aaa; border-bottom:1px solid #e8e0cc;"></td>`;
+            allUsernames.forEach(u => {
+                let cellText = (u === h.username) ? `<span style="color:#f5a623; font-weight:bold;">宋江抽卡</span>` : '-';
+                html += `<td style="padding:8px 6px; border-bottom:1px solid #e8e0cc;">${cellText}</td>`;
+            });
+            html += `<td style="padding:8px 6px; border-bottom:1px solid #e8e0cc;">-</td></tr>`;
+            return; 
+        }
+
         const dimKey = h.dim === 'atk' ? 'atk' : 'def';
         html += `<tr><td style="padding:8px 6px; border-bottom:1px solid #e8e0cc;">第 ${h.round} 轮</td>`;
-        
         allUsernames.forEach(u => {
-          const play = h.played.find(x => x.username === u);
+          const play = h.played ? h.played.find(x => x.username === u) : null;
           let cellText = '?';
           if (play && play.card) {
             const c = play.card;
-            if (c.no_stats) {
-              cellText = displayName(c.name);
-            } else if (c.is_combo) {
-              cellText = `${displayName(c.name)} ${c[dimKey] ?? '-'}`;
-            } else {
-              cellText = `${displayName(c.name)} ${c[dimKey] ?? '-'}`;
-            }
+            cellText = c.no_stats ? displayName(c.name) : `${displayName(c.name)} ${c[dimKey] ?? '-'}`;
           }
           html += `<td style="padding:8px 6px; border-bottom:1px solid #e8e0cc;">${cellText}</td>`;
         });
 
-        // 处理赢家列
         const winners = h.winners || [];
         let winnerHtml = '/';
-        
         if (winners.length > 0) {
-          // 遍历赢家，把所有人的名字映射出来
-          const winnerNamesHtml = winners.map(w => {
-            const wInfo = playersData.find(x => x.username === w);
-            const wName = wInfo ? wInfo.nickname : w;
-            
-            // 如果是当前视角的角色，标红
-            if (w === currentViewUsername) {
-              return `<span style="color:#b85a6a; font-weight:bold;">${wName}</span>`;
-            } else {
-              return `<span style="color:#333; font-weight:bold;">${wName}</span>`;
-            }
-          });
-          winnerHtml = winnerNamesHtml.join('、');
+          winnerHtml = winners.map(w => {
+            const wName = playersData.find(x => x.username === w)?.nickname || w;
+            return `<span style="color:${w === currentViewUsername ? '#b85a6a' : '#333'}; font-weight:bold;">${wName}</span>`;
+          }).join('、');
         }
-
-        // 统一赢家列居中的样式，不再使用旧的 winnerCls 绿/红文字
         html += `<td style="padding:8px 6px; border-bottom:1px solid #e8e0cc;">${winnerHtml}</td></tr>`;
       });
       html += `</tbody></table>`;
@@ -1152,8 +1140,9 @@
         // （pollState 已放宽 elapsed === -1 条件）
         await pollState();
       } else {
-        // ★ 游戏未结束：手牌清空，等待轮询刷出印章
+        window.eliminatedShown = true; // ★ 加上这句
         const handArea = document.getElementById('myHandArea');
+        // ... 下面的代码保持你原来的不变 ...
         handArea.innerHTML = ''; // ★ 彻底清空手牌区，不显示文字
         document.getElementById('myHandCount').textContent = "0";
         document.getElementById('playBtn').disabled = true;
