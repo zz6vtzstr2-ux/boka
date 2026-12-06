@@ -1035,31 +1035,40 @@
           if (targetPlayer) currentViewUsername = targetPlayer.username;
       }
 
-      let html = `<table style="width:100%; border-collapse:collapse; font-size:13px; text-align:center;">
-          <thead><tr><th style="padding:8px 6px; color:#8a6d1f; background:#fdf6d8;">轮次</th>`;
+      // ★ 核心修改 1：在表格外层套一个可以双向滚动的容器，并且表格不允许换行
+      let html = `<div style="overflow-x: auto; overflow-y: auto; max-height: 55vh; width: 100%; border: 1px solid #f0e0a0; border-radius: 8px;">
+                  <table style="border-collapse: separate; border-spacing: 0; font-size: 13px; text-align: center; width: max-content; min-width: 100%;">
+                  <thead><tr>
+                  <th style="padding: 10px 12px; color: #8a6d1f; background: #fdf6d8; position: sticky; left: 0; top: 0; z-index: 4; white-space: nowrap; border-bottom: 2px solid #f0e0a0; border-right: 1px solid #f0e0a0;">轮次</th>`;
+      
       allUsernames.forEach(u => {
         const pInfo = playersData.find(x => x.username === u);
         const name = pInfo ? pInfo.nickname : u;
         const isMeHeader = (u === currentViewUsername);
         const headerColor = isMeHeader ? '#b85a6a' : '#8a6d1f';
-        html += `<th style="padding:8px 6px; color:${headerColor}; background:#fdf6d8;">${name}${isMeHeader ? '(我)' : ''}</th>`;
+        // ★ 核心修改 2：表头加 sticky 固定顶部，并加背景色防止透底
+        html += `<th style="padding: 10px 12px; color: ${headerColor}; background: #fdf6d8; position: sticky; top: 0; z-index: 3; white-space: nowrap; border-bottom: 2px solid #f0e0a0;">${name}${isMeHeader ? '(我)' : ''}</th>`;
       });
-      html += `<th style="padding:8px 6px; color:#8a6d1f; background:#fdf6d8;">赢家</th></tr></thead><tbody>`;
+      
+      html += `<th style="padding: 10px 12px; color: #8a6d1f; background: #fdf6d8; position: sticky; top: 0; z-index: 3; white-space: nowrap; border-bottom: 2px solid #f0e0a0;">赢家</th></tr></thead><tbody>`;
 
       displayHistory.forEach(h => {
-        // ★ 核心新增：抽卡记录单独渲染一行
+        // 抽卡记录渲染
         if (h.dim === 'draw') {
-            html += `<tr><td style="padding:8px 6px; color:#aaa; border-bottom:1px solid #e8e0cc;"></td>`;
+            // ★ 核心修改 3：第一列加 sticky 固定左侧
+            html += `<tr><td style="padding: 10px 12px; color: #aaa; border-bottom: 1px solid #e8e0cc; border-right: 1px solid #f0e0a0; background: #fffdf5; position: sticky; left: 0; z-index: 2; white-space: nowrap;"></td>`;
             allUsernames.forEach(u => {
                 let cellText = (u === h.username) ? `<span style="color:#f5a623; font-weight:bold;">宋江抽卡</span>` : '-';
-                html += `<td style="padding:8px 6px; border-bottom:1px solid #e8e0cc;">${cellText}</td>`;
+                html += `<td style="padding: 10px 12px; border-bottom: 1px solid #e8e0cc; white-space: nowrap; background: #fffdf5;">${cellText}</td>`;
             });
-            html += `<td style="padding:8px 6px; border-bottom:1px solid #e8e0cc;">-</td></tr>`;
+            html += `<td style="padding: 10px 12px; border-bottom: 1px solid #e8e0cc; white-space: nowrap; background: #fffdf5;">-</td></tr>`;
             return; 
         }
 
         const dimKey = h.dim === 'atk' ? 'atk' : 'def';
-        html += `<tr><td style="padding:8px 6px; border-bottom:1px solid #e8e0cc;">第 ${h.round} 轮</td>`;
+        // ★ 核心修改 3：第一列加 sticky 固定左侧
+        html += `<tr><td style="padding: 10px 12px; border-bottom: 1px solid #e8e0cc; border-right: 1px solid #f0e0a0; background: #fffdf5; position: sticky; left: 0; z-index: 2; white-space: nowrap;">第 ${h.round || ''} 轮</td>`;
+        
         allUsernames.forEach(u => {
           const play = h.played ? h.played.find(x => x.username === u) : null;
           let cellText = '?';
@@ -1067,7 +1076,7 @@
             const c = play.card;
             cellText = c.no_stats ? displayName(c.name) : `${displayName(c.name)} ${c[dimKey] ?? '-'}`;
           }
-          html += `<td style="padding:8px 6px; border-bottom:1px solid #e8e0cc;">${cellText}</td>`;
+          html += `<td style="padding: 10px 12px; border-bottom: 1px solid #e8e0cc; white-space: nowrap; background: #fffdf5;">${cellText}</td>`;
         });
 
         const winners = h.winners || [];
@@ -1078,9 +1087,10 @@
             return `<span style="color:${w === currentViewUsername ? '#b85a6a' : '#333'}; font-weight:bold;">${wName}</span>`;
           }).join('、');
         }
-        html += `<td style="padding:8px 6px; border-bottom:1px solid #e8e0cc;">${winnerHtml}</td></tr>`;
+        html += `<td style="padding: 10px 12px; border-bottom: 1px solid #e8e0cc; white-space: nowrap; background: #fffdf5;">${winnerHtml}</td></tr>`;
       });
-      html += `</tbody></table>`;
+      
+      html += `</tbody></table></div>`;
       el.innerHTML = html;
     }
 
