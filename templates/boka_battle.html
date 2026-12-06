@@ -384,7 +384,7 @@
       if (elapsed >= TIME_REVEAL && elapsed < TIME_RESOLVE) renderPhase = 'face';
       else if (elapsed >= TIME_RESOLVE) renderPhase = 'result';
 
-      const isRevealing = (elapsed >= 0 && elapsed < TIME_UPDATE);
+      const isAnimating = (elapsed >= 0 && elapsed < TIME_UPDATE);
       const allLoser = data.all_loser || false;
       let lastRound = (data.history && data.history.length > 0) ? data.history[data.history.length - 1] : null;
       const currentRoundDraws = (data.history || []).filter(h => h.round === data.round_no && h.dim === 'draw');
@@ -396,6 +396,7 @@
         if (!area) return;
 
         const pInfo = data.players_info ? data.players_info.find(x => x.username === p.username) : null;
+        const playedObj = data.all_played ? data.all_played[p.username] : null; // 这一轮他出没出牌
         
         // 1. AI抽卡展示动画
         const hasDrawn = currentRoundDraws.find(h => h.username === p.username);
@@ -408,20 +409,19 @@
             return; 
         }
 
-        // ★ 修复 1：只要已被淘汰，无论在选牌还是亮牌，直接盖章（去掉 isRevealing 限制）
-        if (pInfo && pInfo.is_out) {
+        // ★ 核心修复 1：如果已淘汰，并且（不在动画期 或者 这轮根本没出牌），直接盖章并拦截！
+        if (pInfo && pInfo.is_out && (!isAnimating || !playedObj)) {
             const rankText = pInfo.rank ? `第${pInfo.rank}名` : '';
             area.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>${rankText}</div></div>`;
             return; 
         }
 
-        // 3. 正常出牌
+        // 3. 正常出牌逻辑（刚死的人在这里播完这轮的动画）
         if (data.phase === 'selecting' && !locked) { area.innerHTML = ''; return; }
         area.innerHTML = '';
         if (renderPhase === 'qmark') {
           area.appendChild(makeQmarkCard());
         } else {
-          const playedObj = data.all_played ? data.all_played[p.username] : null;
           let cls = (renderPhase === 'result' && lastRound) ? (allLoser ? 'loser' : (lastRound.winners.includes(p.username) ? 'winner' : 'loser')) : '';
           if (playedObj && playedObj.cards) {
             playedObj.cards.forEach(subC => area.appendChild(makeHeroCard(subC, cls)));
@@ -433,9 +433,10 @@
 
       // 渲染自己
       const meInfo = data.players_info ? data.players_info.find(x => x.is_me) : null;
+      const myPlayedObj = data.all_played ? data.all_played[myUsername] : null;
       
-      // ★ 修复 1：自己淘汰了，直接盖章
-      if (meInfo && meInfo.is_out) {
+      // ★ 核心修复 2：自己也是一样的逻辑
+      if (meInfo && meInfo.is_out && (!isAnimating || !myPlayedObj)) {
           const rankText = meInfo.rank ? `第${meInfo.rank}名` : '';
           myArea.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>${rankText}</div></div>`;
           return;
@@ -446,10 +447,9 @@
       if (renderPhase === 'qmark') {
         myArea.appendChild(makeQmarkCard());
       } else {
-        const playedObj = data.all_played ? data.all_played[myUsername] : null;
         let cls = (renderPhase === 'result' && lastRound) ? (allLoser ? 'loser' : (lastRound.winners.includes(myUsername) ? 'winner' : 'loser')) : '';
-        if (playedObj && playedObj.cards) {
-          playedObj.cards.forEach(subC => myArea.appendChild(makeHeroCard(subC, cls)));
+        if (myPlayedObj && myPlayedObj.cards) {
+          myPlayedObj.cards.forEach(subC => myArea.appendChild(makeHeroCard(subC, cls)));
         } else {
           myArea.appendChild(makeQmarkCard());
         }
