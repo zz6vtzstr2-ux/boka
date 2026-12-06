@@ -384,13 +384,9 @@
       if (elapsed >= TIME_REVEAL && elapsed < TIME_RESOLVE) renderPhase = 'face';
       else if (elapsed >= TIME_RESOLVE) renderPhase = 'result';
 
-      // ★ 核心修复 1：判断当前是否在亮牌环节（前 8 秒），是的话绝不盖章
       const isRevealing = (elapsed >= 0 && elapsed < TIME_UPDATE);
-
       const allLoser = data.all_loser || false;
       let lastRound = (data.history && data.history.length > 0) ? data.history[data.history.length - 1] : null;
-      
-      // ★ 核心新增：提取本轮的抽卡记录
       const currentRoundDraws = (data.history || []).filter(h => h.round === data.round_no && h.dim === 'draw');
 
       // 渲染对手
@@ -401,25 +397,25 @@
 
         const pInfo = data.players_info ? data.players_info.find(x => x.username === p.username) : null;
         
-        // ★ 优先级 1：AI抽卡展示动画（0~2秒期间，亮出宋江）
+        // 1. AI抽卡展示动画
         const hasDrawn = currentRoundDraws.find(h => h.username === p.username);
         if (hasDrawn && elapsed >= 0 && elapsed < 2.0) {
             area.innerHTML = '';
             const sjCard = { name: '宋江', atk: '-', def: '-' };
             const cardDiv = makeHeroCard(sjCard, 'new-drawn');
-            cardDiv.style.transform = 'scale(0.8)'; // 稍微缩小一点
+            cardDiv.style.transform = 'scale(0.8)';
             area.appendChild(cardDiv);
             return; 
         }
 
-        // ★ 优先级 2：淘汰印章（只有在非亮牌期才显示）
-        if (pInfo && pInfo.is_out && !isRevealing) {
+        // ★ 修复 1：只要已被淘汰，无论在选牌还是亮牌，直接盖章（去掉 isRevealing 限制）
+        if (pInfo && pInfo.is_out) {
             const rankText = pInfo.rank ? `第${pInfo.rank}名` : '';
             area.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>${rankText}</div></div>`;
             return; 
         }
 
-        // ★ 优先级 3：正常出牌
+        // 3. 正常出牌
         if (data.phase === 'selecting' && !locked) { area.innerHTML = ''; return; }
         area.innerHTML = '';
         if (renderPhase === 'qmark') {
@@ -438,8 +434,8 @@
       // 渲染自己
       const meInfo = data.players_info ? data.players_info.find(x => x.is_me) : null;
       
-      // ★ 核心修复 1：自己的印章也要等亮牌结束才显示
-      if (meInfo && meInfo.is_out && !isRevealing) {
+      // ★ 修复 1：自己淘汰了，直接盖章
+      if (meInfo && meInfo.is_out) {
           const rankText = meInfo.rank ? `第${meInfo.rank}名` : '';
           myArea.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>${rankText}</div></div>`;
           return;
@@ -1070,9 +1066,15 @@
         html += `<tr><td style="padding: 10px 12px; border-bottom: 1px solid #e8e0cc; border-right: 1px solid #f0e0a0; background: #fffdf5; position: sticky; left: 0; z-index: 2; white-space: nowrap;">第 ${h.round || ''} 轮</td>`;
         
         allUsernames.forEach(u => {
+          // ★ 核心修复：检查这个人是不是已经淘汰了
+          const playerInfo = data.players_info ? data.players_info.find(x => x.username === u) : null;
+          const isOut = playerInfo && playerInfo.is_out;
+
           const play = h.played ? h.played.find(x => x.username === u) : null;
-          let cellText = '?';
-          if (play && play.card) {
+          let cellText = '-'; // 默认是横杠
+          
+          // 只有没淘汰的人，才去解析他的牌
+          if (!isOut && play && play.card) {
             const c = play.card;
             cellText = c.no_stats ? displayName(c.name) : `${displayName(c.name)} ${c[dimKey] ?? '-'}`;
           }
