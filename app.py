@@ -3400,8 +3400,14 @@ def boka_battle_state(room_code):
     if game.phase == "revealing" and game.round_resolved and len(history_data) > 0:
         if not history_data[-1].get("winners"): all_loser = True
 
+    # ★ 核心：组装出牌展示数据
     all_played = {}
     for g in gps:
+        # ★ 如果不是亮牌阶段（即选牌阶段），直接把出牌数据清空，防止前端拿到上一轮的假数据画出问号！
+        if game.phase != "revealing":
+            all_played[g.username] = {"cards": []}
+            continue
+
         card_ids = json_loads_safe(g.ready_card)
         if card_ids:
             played_cards = [CARD_BY_ID.get(cid) for cid in card_ids if CARD_BY_ID.get(cid)]
