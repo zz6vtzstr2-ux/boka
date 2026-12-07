@@ -397,7 +397,7 @@
         const pInfo = data.players_info ? data.players_info.find(x => x.username === p.username) : null;
         const playedObj = data.all_played ? data.all_played[p.username] : null;
         
-        // AI抽卡动画
+        // 1. AI抽卡动画
         const hasDrawn = currentRoundDraws.find(h => h.username === p.username);
         if (hasDrawn && elapsed >= 0 && elapsed < 2.0) {
             area.innerHTML = '';
@@ -408,26 +408,26 @@
             return; 
         }
 
-        // ★ 核心判定：是否已拿到名次（即已淘汰）
+        // 2. 判定淘汰
         const isDead = pInfo && pInfo.is_out && pInfo.rank;
+        const hasCardsThisRound = playedObj && playedObj.cards && playedObj.cards.length > 0;
         
-        // 如果他刚打出最后一张牌，且还在本轮亮牌动画期间（0~8秒），让他把动画播完
-        const isJustDiedAnimating = (isDead && playedObj && elapsed >= 0 && elapsed < TIME_UPDATE);
+        // ★ 唯一放行死人的条件：当前正在亮牌期，且他这轮有出牌
+        const isJustDeadRevealing = (data.phase === 'revealing' && hasCardsThisRound);
 
-        // ★ 拦截：如果已淘汰，且不在播放最后一套牌，直接盖章
-        if (isDead && !isJustDiedAnimating) {
+        if (isDead && !isJustDeadRevealing) {
             area.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>第${pInfo.rank}名</div></div>`;
-            return; 
+            return; // 拦截，绝对不走下面的问号逻辑
         }
 
-        // 正常出牌
+        // 3. 正常出牌逻辑（刚死的人会走到这里播完动画）
         if (data.phase === 'selecting' && !locked) { area.innerHTML = ''; return; }
         area.innerHTML = '';
         if (renderPhase === 'qmark') {
           area.appendChild(makeQmarkCard());
         } else {
           let cls = (renderPhase === 'result' && lastRound) ? (allLoser ? 'loser' : (lastRound.winners.includes(p.username) ? 'winner' : 'loser')) : '';
-          if (playedObj && playedObj.cards) {
+          if (hasCardsThisRound) {
             playedObj.cards.forEach(subC => area.appendChild(makeHeroCard(subC, cls)));
           } else {
             area.appendChild(makeQmarkCard());
@@ -440,10 +440,10 @@
       const myPlayedObj = data.all_played ? data.all_played[myUsername] : null;
       
       const iAmDead = meInfo && meInfo.is_out && meInfo.rank;
-      const iAmJustDiedAnimating = (iAmDead && myPlayedObj && elapsed >= 0 && elapsed < TIME_UPDATE);
+      const myHasCardsThisRound = myPlayedObj && myPlayedObj.cards && myPlayedObj.cards.length > 0;
+      const iAmJustDeadRevealing = (data.phase === 'revealing' && myHasCardsThisRound);
 
-      // ★ 拦截：自己已淘汰且不在播最后一套牌
-      if (iAmDead && !iAmJustDiedAnimating) {
+      if (iAmDead && !iAmJustDeadRevealing) {
           myArea.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>第${meInfo.rank}名</div></div>`;
           return;
       }
@@ -454,7 +454,7 @@
         myArea.appendChild(makeQmarkCard());
       } else {
         let cls = (renderPhase === 'result' && lastRound) ? (allLoser ? 'loser' : (lastRound.winners.includes(myUsername) ? 'winner' : 'loser')) : '';
-        if (myPlayedObj && myPlayedObj.cards) {
+        if (myHasCardsThisRound) {
           myPlayedObj.cards.forEach(subC => myArea.appendChild(makeHeroCard(subC, cls)));
         } else {
           myArea.appendChild(makeQmarkCard());
