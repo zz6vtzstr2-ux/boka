@@ -3132,19 +3132,40 @@ def boka_battle(room_code):
         # 没带观战参数，且我不在局里，踢回房间页
         return redirect(url_for('boka_room', room_code=room_code))
         
-    layout = calc_boka_layout(len(gps), me.username, gps)
+    # ================= ★ 核心修复：座位顺序重排 =================
+    # 1. 先找出当前视角（我 或 被观战者）在 gps 列表里的位置
+    me_idx = -1
+    for i, g in enumerate(gps):
+        if g.username == me.username:
+            me_idx = i
+            break
+
+    # 2. 生成按照“下家开始”的新列表
+    ordered_gps = []
+    n = len(gps)
+    if me_idx != -1:
+        for i in range(1, n):
+            idx = (me_idx + i) % n
+            ordered_gps.append(gps[idx])
+        ordered_gps.append(gps[me_idx])
+    else:
+        ordered_gps = gps
+
+    # 3. 用排好序的列表重新生成 layout 和 players_view
+    layout = calc_boka_layout(len(gps), me.username, ordered_gps)
     
     my_hand_ids = json_loads_safe(me.hand) if me else []
     my_hand = [CARD_BY_ID.get(cid) for cid in my_hand_ids if CARD_BY_ID.get(cid)]
     
     players_view = []
-    for g in gps:
+    for g in ordered_gps:
         players_view.append({
             "username": g.username, "nickname": g.nickname,
-            "is_me": g.username == me.username, # 视角核心
+            "is_me": g.username == me.username, 
             "hand_count": len(json_loads_safe(g.hand)),
             "locked": g.locked,
         })
+    # ==============================================================
         
     round_phase = "比攻" if game.round_no % 2 == 1 else "比防"
     pool_count = len(json_loads_safe(game.card_pool))
