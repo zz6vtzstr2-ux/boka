@@ -27,13 +27,13 @@
       background: #ffffff; 
     }
 
-    /* ★ 核心：左侧留白 22px，刚好和你上方的对手头像纵向对齐 */
+    /* ★ 核心：padding 强制与手牌区对齐，垂直居中 */
     .ready-row { 
       position: relative; 
       display: flex; 
-      align-items: stretch; 
+      align-items: center; 
       justify-content: space-between; 
-      padding: 6px 12px 6px 22px; 
+      padding: 6px 16px; /* 左右边距设为 16px，和下方的 my-hand-area 完全一致 */
       min-height: 56px; 
     }
 
@@ -299,7 +299,7 @@
       
       <!-- 左侧：头像和托管按钮水平并排 -->
       <div style="display: flex; align-items: center; gap: 0px;">
-        <div class="my-avatar-block" onclick="showProfile('{{ current_user.username }}')" style="cursor: pointer; width: 64px; margin: 0;">
+        <div class="my-avatar-block" onclick="showProfile('{{ current_user.username }}')" style="cursor: pointer; margin: 0; margin-right: 8px;">
           {% if view_username.startswith('ai_') %}
           <img src="/static/cards/{{ view_nickname }}.PNG" style="width: 40px; height: 40px; border-radius: 10px; border: 2px solid #5bb8e8; object-fit: cover; background: #fffdf5;">
         {% else %}
