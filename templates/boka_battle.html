@@ -159,7 +159,24 @@
       box-shadow: 0 0 10px rgba(184,90,106,0.3) inset;
       background: rgba(255, 255, 255, 0.8);
     }
-  
+
+    /* ★ 观战印章 */
+    .spectating-stamp {
+      border: 2px solid #5cb85c;
+      color: #5cb85c;
+      font-size: 20px;
+      font-weight: 900;
+      padding: 6px 16px;
+      border-radius: 8px;
+      display: inline-block;
+      opacity: 0.85;
+      text-align: center;
+      letter-spacing: 2px;
+      box-shadow: 0 0 8px rgba(92,184,92,0.3) inset;
+      background: rgba(255, 255, 255, 0.95);
+      margin-top: 15px; /* 往下移，避开托管按钮 */
+    }
+    
   </style>
 </head>
 <body>
@@ -711,21 +728,20 @@
       if (!isSpectator) return;
 
       // 顶部暂离、弃卡置灰（禁用点击）
-      const leaveBtn = document.querySelector('.top-btn[onclick="temporaryLeave()"]');
+      // ★ 核心修复：暂离的点击事件已经改成 doLeave() 了，这里要同步修改
+      const leaveBtn = document.querySelector('.top-btn[onclick="doLeave()"]');
       if (leaveBtn) leaveBtn.disabled = true;
       
       const discardBtn = document.querySelector('.top-btn[onclick="discardCards()"]');
       if (discardBtn) discardBtn.disabled = true;
 
-      // 中间文字提示
+      // 中间文字提示（改成绿色醒目印章）
       const comboInfo = document.getElementById('comboInfo');
       if (comboInfo) {
-          const targetPlayer = playersData.find(p => p.username === spectateTarget);
-          const displayName = targetPlayer ? targetPlayer.nickname : spectateTarget;
-          comboInfo.textContent = `正在观战：${displayName}`;
-          comboInfo.style.color = '#5cb85c';
-          comboInfo.style.fontWeight = 'bold';
-          comboInfo.style.marginTop = '40px';
+          comboInfo.innerHTML = `<div class="spectating-stamp">观战中</div>`;
+          comboInfo.style.color = 'initial'; // 清除之前的颜色
+          comboInfo.style.fontWeight = 'initial';
+          comboInfo.style.marginTop = '10px'; // 配合印章的 margin-top 调整位置
       }
 
       // 手牌区禁用点击（轻微变淡 0.85）
