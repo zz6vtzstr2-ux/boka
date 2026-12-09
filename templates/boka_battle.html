@@ -115,10 +115,37 @@
     .qmark-card .qmark-wrap::before { content: "?"; font-size: 56px; color: #e8d8a0; font-weight: bold; }
 
     /* ===== 出战按钮 ===== */
-    .play-btn { width: 60px; height: 60px; border-radius: 12px; border: none; background: #5bb8e8; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; flex-shrink: 0; font-family: inherit; display: flex; align-items: center; justify-content: center; padding: 0; box-shadow: 0 4px 10px rgba(91,184,232,0.4); transition: transform 0.15s, background 0.15s, box-shadow 0.15s; }
+    .play-btn { 
+      width: auto; 
+      min-width: 60px; 
+      height: 60px; 
+      padding: 0 16px;
+      border-radius: 12px; 
+      border: none; 
+      background: #5bb8e8; 
+      color: #fff; 
+      font-size: 16px; 
+      font-weight: bold; 
+      cursor: pointer; 
+      flex-shrink: 0; 
+      font-family: inherit; 
+      display: flex; 
+      align-items: center; 
+      justify-content: center; 
+      box-shadow: 0 4px 10px rgba(91,184,232,0.4); 
+      transition: transform 0.15s, background 0.15s, box-shadow 0.15s; 
+    }
     .play-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(91,184,232,0.5); }
     .play-btn:active:not(:disabled) { transform: translateY(1px); background: #4aa8d8; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
     .play-btn:disabled { background: #ccc; cursor: not-allowed; box-shadow: none; }
+    
+    /* ★ 核心新增：观战状态下的专属按钮样式 */
+    .play-btn.spectating {
+      background: #5cb85c; /* 绿色 */
+      box-shadow: 0 4px 10px rgba(92,184,92,0.4);
+      pointer-events: none; /* 不可点击 */
+      opacity: 0.9;
+    }
 
     /* ===== 我的头像块 ===== */
     .my-avatar-block { display: flex; flex-direction: column; align-items: center; }
@@ -523,7 +550,10 @@
     }
 
     function updatePlayBtn() {
+      if (isSpectator) return; // ★ 核心：观战时不允许改变按钮状态
+
       const btn = document.getElementById('playBtn');
+      // ... 原来的代码不变 ...
       const isAuto = document.getElementById('myAutoBtn').textContent === '托管中';
       btn.disabled = locked || myReady.length === 0 || !window.lastComboValid || isAuto;
       btn.textContent = locked ? '锁定' : '出战';
@@ -739,20 +769,15 @@
       if (!isSpectator) return;
 
       // 顶部暂离、弃卡置灰（禁用点击）
-      // ★ 核心修复：暂离的点击事件已经改成 doLeave() 了，这里要同步修改
       const leaveBtn = document.querySelector('.top-btn[onclick="doLeave()"]');
       if (leaveBtn) leaveBtn.disabled = true;
       
       const discardBtn = document.querySelector('.top-btn[onclick="discardCards()"]');
       if (discardBtn) discardBtn.disabled = true;
 
-      // 中间文字提示（改成绿色醒目印章）
+      // 中间文字清空（完全不要了）
       const comboInfo = document.getElementById('comboInfo');
-      if (comboInfo) {
-          comboInfo.innerHTML = `<div class="spectating-stamp">观战中</div>`;
-          comboInfo.style.color = 'initial'; 
-          comboInfo.style.fontWeight = 'initial';
-      }
+      if (comboInfo) comboInfo.textContent = '';
 
       // 手牌区禁用点击（轻微变淡 0.85）
       const handArea = document.getElementById('myHandArea');
@@ -761,11 +786,13 @@
           handArea.style.opacity = '0.85';
       }
 
-      // 出战按钮禁用
+      // ★ 核心修改：把出战按钮变成绿色的“观战中”
       const playBtn = document.getElementById('playBtn');
       if (playBtn) {
-          playBtn.style.pointerEvents = 'none';
+          playBtn.textContent = '观战中';
+          playBtn.classList.add('spectating');
           playBtn.disabled = true; 
+          // 宽度通过 CSS 的 min-width 和 padding 自动撑开，向左延展
       }
 
       // 托管按钮禁用
