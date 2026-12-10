@@ -4050,18 +4050,15 @@ def get_profile_stats(user):
     from sqlalchemy import func
     
     # ================= 1. 搏卡数据 =================
-    month_start = get_current_season_start()
     
-    # 我的本月积分
-    month_score = db.session.query(func.sum(BokaGameRecord.score_change)).filter(
-        BokaGameRecord.username == user.username, BokaGameRecord.played_at >= month_start
-    ).scalar() or 0
-    
-    # 本月积分排名 (用子查询算比我高的人数，秒出)
-    subq_month = db.session.query(
-        BokaGameRecord.username, func.sum(BokaGameRecord.score_change).label('total')
-    ).filter(BokaGameRecord.played_at >= month_start).group_by(BokaGameRecord.username).subquery()
-    month_rank = db.session.query(func.count(subq_month.c.username)).filter(subq_month.c.total > month_score).scalar() + 1 if month_score > 0 else '--'
+    # ★ 核心修复：直接读取 User 表的当前积分，确保与主页绝对一致
+    month_score = user.score or 0
+
+    # ★ 核心修复：只要打过牌（总场次 > 0），就参与排名。利用 User 表直接查，速度极快。
+    if (user.boka_total_games or 0) > 0:
+        month_rank = db.session.query(func.count(User.id)).filter(User.score > month_score).scalar() + 1
+    else:
+        month_rank = '--'
 
     # 历史最高
     boka_best = user.boka_best_score or 0
