@@ -27,13 +27,13 @@
       background: #ffffff; 
     }
 
-    /* ★ 核心：padding 强制与手牌区对齐，垂直居中 */
+    /* ★ 核心：padding 强制设为 12px，和上方 .arena 的 padding 完全一致，保证垂直对齐 */
     .ready-row { 
       position: relative; 
       display: flex; 
       align-items: center; 
       justify-content: space-between; 
-      padding: 6px 16px; /* 左右边距设为 16px，和下方的 my-hand-area 完全一致 */
+      padding: 6px 12px; 
       min-height: 56px; 
     }
 
@@ -299,7 +299,8 @@
       
       <!-- 左侧：头像和托管按钮水平并排 -->
       <div style="display: flex; align-items: center; gap: 0px;">
-        <div class="my-avatar-block" onclick="showProfile('{{ current_user.username }}')" style="cursor: pointer; margin: 0; margin-right: 8px;">
+        <!-- ★ 恢复 width: 64px 和居中，这样它就与上方对手列完美居中对齐 -->
+        <div class="my-avatar-block" onclick="showProfile('{{ current_user.username }}')" style="cursor: pointer; width: 64px; margin: 0; margin-right: 8px;">
           {% if view_username.startswith('ai_') %}
           <img src="/static/cards/{{ view_nickname }}.PNG" style="width: 40px; height: 40px; border-radius: 10px; border: 2px solid #5bb8e8; object-fit: cover; background: #fffdf5;">
         {% else %}
