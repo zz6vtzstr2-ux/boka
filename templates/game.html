@@ -357,6 +357,79 @@
       background: #cccccc;
       cursor: not-allowed;
     }
+
+    /* ===== ★ 电脑端专属紧凑布局 ===== */
+    @media (min-width: 768px) {
+      /* 1. 让顶部容器强制横向单行，去掉手机端的换行 */
+      .header {
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        padding-bottom: 16px !important;
+        margin-bottom: 16px !important;
+        gap: 20px !important;
+      }
+
+      /* 2. 压缩标题字体，避免占太宽 */
+      .title-block {
+        flex-shrink: 0 !important;
+      }
+      .title-block h1 {
+        font-size: 24px !important; 
+      }
+
+      /* 3. 将右侧的用户区域变成一行，并占据剩余全部宽度 */
+      .user-block {
+        flex-direction: row !important;
+        flex: 1 !important; /* 撑满剩余的横向空间 */
+        width: auto !important;
+        align-items: center !important;
+        gap: 12px !important;
+      }
+
+      /* 4. ★ 核心黑科技：穿透内部的两行包裹 div，让里面的元素直接排成一行 */
+      .user-block > div {
+        display: contents !important; 
+      }
+
+      /* 5. 重新排序并微调尺寸 */
+      .user-link { order: 1; }
+      .capsule:not(.capsule-money) { order: 2; }
+      
+      /* 退出按钮放中间 */
+      .link-btn { 
+        order: 3; 
+        margin: 0 !important; 
+        padding: 6px 14px !important; 
+      }
+      
+      /* ★ 核心：给邮箱一个自动左边距，把邮箱和钱币直接推到最右侧 */
+      .mail-btn { 
+        order: 4; 
+        margin: 0 0 0 auto !important; 
+        padding: 6px 14px !important; 
+      }
+      .capsule-money { 
+        order: 5; 
+        margin: 0 !important; 
+        padding: 6px 14px !important; 
+      }
+
+      /* 6. 为了能挤在一行，统一缩小头像和文字尺寸 */
+      .user-block img { 
+        width: 40px !important; 
+        height: 40px !important; 
+      }
+      .user-block .nickname { 
+        font-size: 16px !important; 
+      }
+      .user-block .link-btn, 
+      .user-block .mail-btn, 
+      .user-block .capsule { 
+        font-size: 13px !important; 
+        white-space: nowrap !important; 
+      }
+    }
+    
   </style>
 </head>
 <body>
