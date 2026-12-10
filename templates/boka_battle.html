@@ -212,6 +212,35 @@
       box-shadow: 0 0 6px rgba(92,184,92,0.3) inset;
       background: rgba(255, 255, 255, 0.95);
     }
+
+    /* ===== ★ 电脑端专属：3人及以上环形布局 ===== */
+    @media (min-width: 768px) {
+      .opponents-container.multi-player {
+        position: relative;
+        height: 380px; /* 强制撑开空间 */
+        display: block;
+        margin-top: 10px;
+        margin-bottom: 10px;
+      }
+      
+      .opponents-container.multi-player .opponent-item {
+        position: absolute;
+        flex-direction: column; /* 电脑端：头像在上，出牌在下 */
+        width: 130px;
+        align-items: center;
+        border-bottom: none; /* 去掉手机端的虚线下边框 */
+        padding-bottom: 0;
+      }
+
+      /* 电脑端的出牌区宽度和高度适配 */
+      .opponents-container.multi-player .opponent-item .played-area {
+        width: 100%;
+        height: 140px;
+        margin-top: 10px;
+        margin-left: 0;
+        padding: 0;
+      }
+    }
     
   </style>
 </head>
@@ -259,10 +288,12 @@
       {% endfor %}
 
     {% elif opponents %}
-      <!-- ★ 3人及以上局：左侧信息，右侧出牌 -->
-      <div class="opponents-container">
+      <!-- ★ 3人及以上局：手机端竖排，电脑端环形 -->
+      <div class="opponents-container multi-player" id="opponentsContainer">
         {% for p in opponents %}
-        <div class="opponent-item">
+        <div class="opponent-item" 
+             data-side="{{ layout[p.username].side if layout and p.username in layout else 'top' }}" 
+             data-index="{{ layout[p.username].index if layout and p.username in layout else 0 }}">
           <div class="opponent-info" onclick="showProfile('{{ p.username }}')">
             {% if p.username.startswith('ai_') %}
               <img src="/static/cards/{{ p.nickname }}.PNG" style="width: 44px; height: 44px; border-radius: 10px; border: 2px solid #e8c8d0; object-fit: cover;" onerror="this.src='/static/cards/default.PNG'">
@@ -812,6 +843,51 @@
       window.location.href = `/boka/room/${roomCode}/battle?spectate=${targetUsername}`;
     }
 
+     // ★ 电脑端环形布局控制器
+    function adjustPcLayout() {
+        const container = document.getElementById('opponentsContainer');
+        if (!container) return;
+        
+        const items = container.querySelectorAll('.opponent-item');
+        
+        // 手机端：直接清空行内样式，回归 CSS 的 flex 竖排
+        if (window.innerWidth < 768) {
+            items.forEach(item => {
+                item.style.left = '';
+                item.style.right = '';
+                item.style.top = '';
+                item.style.transform = '';
+            });
+            return;
+        }
+
+        // 电脑端：根据 data-side 分配位置
+        items.forEach(item => {
+            const side = item.getAttribute('data-side');
+            const idx = parseInt(item.getAttribute('data-index') || '0');
+            
+            if (side === 'top') {
+                // 顶部：1~2 个人
+                item.style.top = '0';
+                item.style.transform = 'translateX(-50%)';
+                item.style.left = items.length === 2 ? (idx === 0 ? '35%' : '65%') : '50%';
+            } else if (side === 'left') {
+                // 左侧：纵向排开
+                item.style.left = '5%';
+                item.style.top = (100 + idx * 150) + 'px';
+                item.style.transform = 'translateX(0)';
+            } else if (side === 'right') {
+                // 右侧：纵向排开
+                item.style.right = '5%';
+                item.style.top = (100 + idx * 150) + 'px';
+                item.style.transform = 'translateX(0)';
+            }
+        });
+    }
+
+    // 监听窗口缩放并立即执行一次
+    window.addEventListener('resize', adjustPcLayout);
+    adjustPcLayout();   
     
     function startPolling() {
       if (pollTimer) clearInterval(pollTimer);
