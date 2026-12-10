@@ -297,9 +297,9 @@
   <div class="bottom-area">
     <!-- 头像、提示、出战按钮 -->
     <div class="ready-row" style="display: flex; align-items: center; justify-content: space-between;">
-      
       <!-- 左侧：头像和托管按钮水平并排 -->
       <div style="display: flex; align-items: center; gap: 0px;">
+        <!-- ★ 宽度死死锁在 64px，和上方对手一样 -->
         <div class="my-avatar-block" onclick="showProfile('{{ current_user.username }}')" style="cursor: pointer; width: 64px; margin: 0;">
           {% if view_username.startswith('ai_') %}
           <img src="/static/cards/{{ view_nickname }}.PNG" style="width: 44px; height: 44px; border-radius: 10px; border: 2px solid #5bb8e8; object-fit: cover; background: #fffdf5;">
@@ -308,7 +308,6 @@
         {% endif %}
           <div class="pname" style="font-size: 14px; font-weight: bold; margin-top: 4px; text-align: center;">{{ view_nickname }}</div>
         </div>
-        <!-- 托管按钮 -->
         <button id="myAutoBtn" class="my-auto-btn" onclick="event.stopPropagation(); toggleMyAuto();" style="margin-bottom: 18px;">托管</button>
       </div>
       
