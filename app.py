@@ -465,6 +465,7 @@ def buildings():
     buildings_data = current_user.get_buildings()
     building_cards = current_user.get_building_cards()
     deputies = current_user.get_deputies()
+    secondary_deputies = current_user.get_secondary_deputies()
     coll = current_user.get_collection()
     owned = [c for c in CARDS if str(c["id"]) in coll]
     
@@ -476,37 +477,50 @@ def buildings():
     total = 0
     for bid, attr in ATTR_MAP.items():
         level = buildings_data.get(str(bid), 0)
+        
         card_id = building_cards.get(str(bid))
         card = CARD_BY_ID.get(card_id) if card_id else None
+        
         dep_id = deputies.get(str(bid))
         dep_card = CARD_BY_ID.get(dep_id) if dep_id else None
+        
+        sec_dep_id = secondary_deputies.get(str(bid))
+        sec_dep_card = CARD_BY_ID.get(sec_dep_id) if sec_dep_id else None
+        
         output = 0
-        if card:
-            output += building_output(card, attr, level)
-        if dep_card:
-            output += building_output(dep_card, attr, level)
+        if card: output += building_output(card, attr, level)
+        if dep_card: output += building_output(dep_card, attr, level)
+        if sec_dep_card: output += building_output(sec_dep_card, attr, level) * 0.5
+            
         total += output
         
         max_hours = 8 + (level // 10)
         max_sec = max_hours * 3600
         
         last_str = blc.get(str(bid))
-        if not last_str:
-            # ★ 核心修复：如果没有记录，立刻存一个当前时间，解决进度条不动的问题
+        
+        if not card:
+            delta_sec = 0
             blc[str(bid)] = now.isoformat()
             blc_changed = True
-            last_str = now.isoformat()
-            
-        last = datetime.fromisoformat(last_str)
-        delta_sec = min((now - last).total_seconds(), max_sec)
+        else:
+            if not last_str:
+                blc[str(bid)] = now.isoformat()
+                blc_changed = True
+                last_str = now.isoformat()
+            last = datetime.fromisoformat(last_str)
+            delta_sec = min((now - last).total_seconds(), max_sec)
         
         result.append({
             "bid": bid, "name": ATTR_NAMES[bid], "attr": ATTR_CN[attr],
-            "level": level, "card": card, "deputy": dep_card,
-            "output": output, # ★ 核心修复：传真实的每小时产量，不乘8
+            "level": level, 
+            "card": card, 
+            "deputy": dep_card,
+            "sec_deputy": sec_dep_card,
+            "output": output, 
             "max_hours": max_hours,
             "accumulated": round(delta_sec / 3600, 2),
-            "progress": (delta_sec / max_sec) * 100
+            "progress": (delta_sec / max_sec) * 100 if card else 0
         })
         
     if blc_changed:
@@ -516,7 +530,7 @@ def buildings():
     return render_template('buildings.html',
                            buildings=result, cards=owned,
                            materials=current_user.materials,
-                           total_output=total) # ★ 直接传总小时产量
+                           total_output=total)
 
 @app.route('/buildings/picker/<bid>')
 @login_required
@@ -553,6 +567,7 @@ def collect_all():
     buildings_data = current_user.get_buildings()
     building_cards = current_user.get_building_cards()
     deputies = current_user.get_deputies()
+    secondary_deputies = current_user.get_secondary_deputies()
     blc = current_user.get_building_last_collect()
     now = datetime.now()
     
@@ -562,15 +577,18 @@ def collect_all():
         level = buildings_data.get(str(bid), 0)
         card_id = building_cards.get(str(bid))
         card = CARD_BY_ID.get(card_id) if card_id else None
+        if not card: continue
+        
         dep_id = deputies.get(str(bid))
         dep_card = CARD_BY_ID.get(dep_id) if dep_id else None
         
-        output = 0
-        if card: output += building_output(card, attr, level)
+        sec_dep_id = secondary_deputies.get(str(bid))
+        sec_dep_card = CARD_BY_ID.get(sec_dep_id) if sec_dep_id else None
+        
+        output = building_output(card, attr, level)
         if dep_card: output += building_output(dep_card, attr, level)
-        if output <= 0: continue
-            
-        # 每秒产量
+        if sec_dep_card: output += building_output(sec_dep_card, attr, level) * 0.5
+        
         copper_per_sec = (output * 8) / 3600.0
         
         last_str = blc.get(str(bid))
@@ -579,22 +597,19 @@ def collect_all():
         max_sec = (8 + (level // 10)) * 3600
         effective_sec = min(delta_sec, max_sec)
         
-        # 当前累积的浮点产量
         copper_float = copper_per_sec * effective_sec
         copper_int = int(copper_float)
         
         if copper_int > 0:
             total_copper_int += copper_int
-            # ★ 提取后，把小数部分换算回秒数，作为新的起点
             remain_copper = copper_float - copper_int
             remain_sec = remain_copper / copper_per_sec
             new_last = now - timedelta(seconds=remain_sec)
             blc[str(bid)] = new_last.isoformat()
-    
+            
     if total_copper_int == 0:
         return jsonify({"gold": 0, "silver": 0, "copper": 0})
         
-    # 换算货币
     gold = total_copper_int // 1000000
     silver = (total_copper_int % 1000000) // 10000
     copper = (total_copper_int % 10000) // 100
@@ -603,7 +618,6 @@ def collect_all():
     current_user.silver += silver
     current_user.copper += copper
     
-    # 进位处理
     current_user.silver += current_user.copper // 100
     current_user.copper = current_user.copper % 100
     current_user.gold += current_user.silver // 100
@@ -620,25 +634,26 @@ def collect_one():
     buildings_data = current_user.get_buildings()
     building_cards = current_user.get_building_cards()
     deputies = current_user.get_deputies()
+    secondary_deputies = current_user.get_secondary_deputies()
     blc = current_user.get_building_last_collect()
     
     attr_map = {1: "lead", 2: "might", 3: "intel", 4: "politics", 5: "charm"}
     attr = attr_map.get(int(bid))
-    if not attr:
-        return jsonify({"error": "无效建筑"}), 400
+    if not attr: return jsonify({"error": "无效建筑"}), 400
         
     level = buildings_data.get(bid, 0)
     card_id = building_cards.get(bid)
     card = CARD_BY_ID.get(card_id) if card_id else None
+    if not card: return jsonify({"gold": 0, "silver": 0, "copper": 0})
+    
     dep_id = deputies.get(bid)
     dep_card = CARD_BY_ID.get(dep_id) if dep_id else None
+    sec_dep_id = secondary_deputies.get(bid)
+    sec_dep_card = CARD_BY_ID.get(sec_dep_id) if sec_dep_id else None
     
-    output = 0
-    if card: output += building_output(card, attr, level)
+    output = building_output(card, attr, level)
     if dep_card: output += building_output(dep_card, attr, level)
-    
-    if output <= 0:
-        return jsonify({"gold": 0, "silver": 0, "copper": 0})
+    if sec_dep_card: output += building_output(sec_dep_card, attr, level) * 0.5
         
     copper_per_sec = (output * 8) / 3600.0
     now = datetime.now()
@@ -662,13 +677,11 @@ def collect_one():
     current_user.silver += silver
     current_user.copper += copper
     
-    # 进位处理
     current_user.silver += current_user.copper // 100
     current_user.copper = current_user.copper % 100
     current_user.gold += current_user.silver // 100
     current_user.silver = current_user.silver % 100
     
-    # ★ 提取后，记录剩下的小数秒数
     remain_copper = copper_float - copper_int
     remain_sec = remain_copper / copper_per_sec
     new_last = now - timedelta(seconds=remain_sec)
@@ -4396,6 +4409,7 @@ with app.app_context():
         'CREATE INDEX IF NOT EXISTS ix_challenge_record_user_id ON challenge_record (user_id)',
         'CREATE INDEX IF NOT EXISTS ix_challenge_record_played_at ON challenge_record (played_at)',
         'CREATE INDEX IF NOT EXISTS ix_boss_fight_record_user_id ON boss_fight_record (user_id)',
+        'ALTER TABLE "user" ADD COLUMN IF NOT EXISTS secondary_deputies TEXT DEFAULT \'{}\'',
     ]
     try:
         with db.engine.begin() as conn:
