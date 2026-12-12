@@ -26,6 +26,17 @@ class User(UserMixin, db.Model):
     buildings = db.Column(db.Text, default="{}")
     building_cards = db.Column(db.Text, default="{}")
     deputies = db.Column(db.Text, default="{}")
+    
+    # ★ 新增
+    secondary_deputies = db.Column(db.Text, default="{}")
+
+    # ... 其他方法 ...
+
+    def get_secondary_deputies(self):
+        return json.loads(self.secondary_deputies or "{}")
+
+    def set_secondary_deputies(self, data):
+        self.secondary_deputies = json.dumps(data)
     materials = db.Column(db.Integer, default=0)
     building_last_collect = db.Column(db.Text, default="{}")
 
