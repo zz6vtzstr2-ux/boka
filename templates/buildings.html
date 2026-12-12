@@ -186,13 +186,21 @@
       white-space: nowrap; /* 防止数字变长换行 */
     }
 
+    /* ★ 英雄区域（横向滑动） */
     .slot-area {
       display: flex;
-      justify-content: center;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      gap: 10px;
       margin-bottom: 14px;
+      padding-bottom: 10px;
     }
+    .slot-area::-webkit-scrollbar { display: none; }
+    
     .slot {
-      width: 300px;
+      flex-shrink: 0;
+      width: 100%; 
+      scroll-snap-align: center;
       height: 480px;
       border: 6px double #f0e0a0;
       border-radius: 20px;
@@ -201,8 +209,14 @@
       display: flex;
       flex-direction: column;
       box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-      overflow: hidden;
+      cursor: pointer;
     }
+    .slot-area.has-secondary .slot { width: 85%; }
+    .slot.empty {
+      display: flex; justify-content: center; align-items: center;
+      color: #d8d0bc; font-size: 80px; font-weight: bold;
+    }
+    
     .slot .img-wrap {
       flex: 1;
       overflow: hidden;
@@ -214,7 +228,7 @@
       object-fit: cover;
       display: block;
     }
-    .slot .info-row {
+    .info-row {
       display: flex;
       justify-content: center;
       align-items: center;
@@ -231,12 +245,28 @@
       letter-spacing: 2px;
       text-indent: 2px;
     }
-    .slot.empty {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      color: #aaa;
-      font-size: 16px;
+    
+    /* ★ 新增：主将/副将标签 */
+    .role-tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .role-tag.main {
+      background: linear-gradient(to right, #f5d76e, #f7b733);
+      color: #fff;
+      box-shadow: 0 0 4px rgba(247,183,51,0.5);
+      border: 1px solid #d4a86b;
+    }
+    .role-tag.sub {
+      background: linear-gradient(to right, #d8d8d8, #a8a8a8);
+      color: #fff;
+      box-shadow: 0 0 4px rgba(168,168,168,0.5);
+      border: 1px solid #999;
     }
 
     .progress-wrap {
@@ -347,18 +377,33 @@
         <span class="building-output">{{ b.output|round|int }}<span class="coin coin-copper"></span> / 小时</span>
       </div>
 
-      <div class="slot-area">
-        {% if b.card %}
-        <div class="slot">
-          <div class="img-wrap">
-            <img src="/static/cards/{{ b.card.name }}.PNG" alt="{{ b.card.name }}">
-          </div>
-          <div class="info-row">
-            <span class="name">{{ b.card.nick }}·{{ b.card.name }}</span>
-          </div>
+      <div class="slot-area {% if b.level >= 100 %}has-secondary{% endif %}">
+        <!-- 主将槽位 -->
+        <div class="slot {% if not b.card %}empty{% endif %}" onclick="openPicker({{ b.bid }}, 'main')">
+          {% if b.card %}
+            <div class="img-wrap"><img src="/static/cards/{{ b.card.name }}.PNG" alt=""></div>
+            <div class="info-row">
+              <span class="role-tag main">主将</span>
+              <span class="name">{{ b.card.nick }}·{{ b.card.name }}</span>
+            </div>
+          {% else %}
+            ＋
+          {% endif %}
         </div>
-        {% else %}
-        <div class="slot empty">未派驻英雄</div>
+        
+        <!-- 副将槽位 -->
+        {% if b.level >= 100 %}
+        <div class="slot {% if not b.sec_deputy %}empty{% endif %}" onclick="openPicker({{ b.bid }}, 'secondary')">
+          {% if b.sec_deputy %}
+            <div class="img-wrap"><img src="/static/cards/{{ b.sec_deputy.name }}.PNG" alt=""></div>
+            <div class="info-row">
+              <span class="role-tag sub">副将</span>
+              <span class="name">{{ b.sec_deputy.nick }}·{{ b.sec_deputy.name }}</span>
+            </div>
+          {% else %}
+            ＋
+          {% endif %}
+        </div>
         {% endif %}
       </div>
 
@@ -370,10 +415,10 @@
       </div>
 
       <div class="btn-row">
-        <button class="btn" onclick="upgradeBuilding({{ b.bid }})" {% if b.level >= 100 or materials < (b.level + 1) * 10 %}disabled{% endif %}>
+        <!-- 升级按钮占满整行 -->
+        <button class="btn" style="width: 100%;" onclick="upgradeBuilding({{ b.bid }})" {% if b.level >= 100 or materials < (b.level + 1) * 10 %}disabled{% endif %}>
           {% if b.level >= 100 %}已满级{% else %}升级：{{ (b.level + 1) * 10 }} 建材{% endif %}
         </button>
-        <button class="btn" onclick="openPicker({{ b.bid }})">派驻英雄</button>
       </div>
     </div>
     {% endfor %}
@@ -414,8 +459,8 @@
       location.reload();
     }
 
-    function openPicker(bid) {
-      window.location.href = '/buildings/picker/' + bid;
+    function openPicker(bid, roleType) {
+      window.location.href = '/buildings/picker/' + bid + '?role=' + roleType;
     }
   </script>
 </body>
