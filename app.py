@@ -470,6 +470,7 @@ def buildings():
     
     blc = current_user.get_building_last_collect()
     now = datetime.now()
+    blc_changed = False
     
     result = []
     total = 0
@@ -486,25 +487,36 @@ def buildings():
             output += building_output(dep_card, attr, level)
         total += output
         
-        # ★ 核心：计算真实的进度和产量
         max_hours = 8 + (level // 10)
         max_sec = max_hours * 3600
+        
         last_str = blc.get(str(bid))
-        last = datetime.fromisoformat(last_str) if last_str else now
+        if not last_str:
+            # ★ 核心修复：如果没有记录，立刻存一个当前时间，解决进度条不动的问题
+            blc[str(bid)] = now.isoformat()
+            blc_changed = True
+            last_str = now.isoformat()
+            
+        last = datetime.fromisoformat(last_str)
         delta_sec = min((now - last).total_seconds(), max_sec)
         
         result.append({
             "bid": bid, "name": ATTR_NAMES[bid], "attr": ATTR_CN[attr],
             "level": level, "card": card, "deputy": dep_card,
-            "output": round(output * 8, 2), # ★ 显示每小时铜币产量
+            "output": output, # ★ 核心修复：传真实的每小时产量，不乘8
             "max_hours": max_hours,
             "accumulated": round(delta_sec / 3600, 2),
             "progress": (delta_sec / max_sec) * 100
         })
+        
+    if blc_changed:
+        current_user.set_building_last_collect(blc)
+        db.session.commit()
+
     return render_template('buildings.html',
                            buildings=result, cards=owned,
                            materials=current_user.materials,
-                           total_output=round(total * 8, 2))
+                           total_output=total) # ★ 直接传总小时产量
 
 @app.route('/buildings/picker/<bid>')
 @login_required
