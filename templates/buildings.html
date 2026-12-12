@@ -332,7 +332,7 @@
         <span class="capsule">建材 {{ materials }}</span>
       </div>
       <div class="output-row">
-        <span class="capsule">产量 {{ total_output }}<span class="coin coin-copper"></span></span>
+        <span class="capsule">总产量 {{ total_output|round|int }}<span class="coin coin-copper"></span> / 小时</span>
         <button class="collect-btn" onclick="collectAll()">一键领取</button>
       </div>
     </div>
@@ -344,7 +344,7 @@
           <div class="building-title">{{ b.name }} Lv.{{ b.level }}</div>
           <div class="building-bonus">产量 +{{ b.level }}%</div>
         </div>
-        <span class="building-output">{{ b.output }}<span class="coin coin-copper"></span> / 小时</span>
+        <span class="building-output">{{ b.output|round|int }}<span class="coin coin-copper"></span> / 小时</span>
       </div>
 
       <div class="slot-area">
@@ -370,7 +370,7 @@
       </div>
 
       <div class="btn-row">
-        <button class="btn" onclick="upgradeBuilding({{ b.bid }})" {% if b.level >= 100 %}disabled{% endif %}>
+        <button class="btn" onclick="upgradeBuilding({{ b.bid }})" {% if b.level >= 100 or materials < (b.level + 1) * 10 %}disabled{% endif %}>
           {% if b.level >= 100 %}已满级{% else %}升级：{{ (b.level + 1) * 10 }} 建材{% endif %}
         </button>
         <button class="btn" onclick="openPicker({{ b.bid }})">派驻英雄</button>
