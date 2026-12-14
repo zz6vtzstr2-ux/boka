@@ -188,28 +188,16 @@
 
     /* ★ 英雄区域（横向滑动） */
     .slot-area {
-      display: flex;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      gap: 10px;
-      margin-bottom: 14px;
-      padding-bottom: 10px;
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+      gap: 10px; margin-bottom: 14px; padding-bottom: 10px;
     }
     .slot-area::-webkit-scrollbar { display: none; }
     
     .slot {
-      flex-shrink: 0;
-      width: 100%; 
-      scroll-snap-align: center;
-      height: 480px;
-      border: 6px double #f0e0a0;
-      border-radius: 20px;
-      background: #fffdf5;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-      cursor: pointer;
+      flex-shrink: 0; width: 100%; scroll-snap-align: center;
+      height: 480px; border: 6px double #f0e0a0; border-radius: 20px;
+      background: #fffdf5; padding: 14px; display: flex; flex-direction: column;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1); cursor: pointer; position: relative;
     }
     .slot-area.has-secondary .slot { width: 85%; }
     .slot.empty {
@@ -217,56 +205,32 @@
       color: #d8d0bc; font-size: 80px; font-weight: bold;
     }
     
-    .slot .img-wrap {
-      flex: 1;
-      overflow: hidden;
-      border-radius: 10px;
-    }
-    .slot .img-wrap img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .info-row {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      margin-top: 12px;
-      padding-top: 10px;
-      border-top: 1px solid #f0e0a0;
-      height: 44px;
-    }
-    .slot .name {
-      font-size: 20px;
-      font-weight: bold;
-      color: #4a4a4a;
-      white-space: nowrap;
-      letter-spacing: 2px;
-      text-indent: 2px;
-    }
+    .slot .img-wrap { flex: 1; overflow: hidden; border-radius: 10px; }
+    .slot .img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
     
-    /* ★ 新增：主将/副将标签 */
+    .info-row {
+      display: flex; justify-content: center; align-items: center;
+      margin-top: 12px; padding-top: 10px;
+      border-top: 1px solid #f0e0a0; height: 60px; position: relative;
+    }
+    .info-content {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%;
+    }
+    .slot .stars { font-size: 14px; color: #f5a623; letter-spacing: 2px; margin-bottom: 2px; }
+    .slot .name { font-size: 22px; font-weight: bold; color: #4a4a4a; letter-spacing: 2px; }
+    
+    /* ★ 主/副将标志绝对靠左居中 */
     .role-tag {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: bold;
-      padding: 2px 6px;
-      border-radius: 4px;
-      margin-right: 6px;
-      vertical-align: middle;
+      position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+      font-size: 14px; font-weight: bold; padding: 4px 8px; border-radius: 6px;
     }
     .role-tag.main {
       background: linear-gradient(to right, #f5d76e, #f7b733);
-      color: #fff;
-      box-shadow: 0 0 4px rgba(247,183,51,0.5);
-      border: 1px solid #d4a86b;
+      color: #fff; box-shadow: 0 0 4px rgba(247,183,51,0.5); border: 1px solid #d4a86b;
     }
     .role-tag.sub {
       background: linear-gradient(to right, #d8d8d8, #a8a8a8);
-      color: #fff;
-      box-shadow: 0 0 4px rgba(168,168,168,0.5);
-      border: 1px solid #999;
+      color: #fff; box-shadow: 0 0 4px rgba(168,168,168,0.5); border: 1px solid #999;
     }
 
     .progress-wrap {
@@ -379,12 +343,17 @@
 
       <div class="slot-area {% if b.level >= 100 %}has-secondary{% endif %}">
         <!-- 主将槽位 -->
-        <div class="slot {% if not b.card %}empty{% endif %}" onclick="openPicker({{ b.bid }}, 'main')">
+        <div class="slot {% if not b.card %}empty{% endif %}" 
+             style="{% if b.card %}border-color: {{ b.card.quality_color }};{% endif %}"
+             onclick="openPicker({{ b.bid }}, 'main')">
           {% if b.card %}
             <div class="img-wrap"><img src="/static/cards/{{ b.card.name }}.PNG" alt=""></div>
             <div class="info-row">
               <span class="role-tag main">主将</span>
-              <span class="name">{{ b.card.nick }}·{{ b.card.name }}</span>
+              <div class="info-content">
+                <div class="stars">{% for _ in range(b.card.star) %}★{% endfor %}</div>
+                <div class="name">{{ b.card.nick }}·{{ b.card.name }}</div>
+              </div>
             </div>
           {% else %}
             ＋
@@ -393,12 +362,17 @@
         
         <!-- 副将槽位 -->
         {% if b.level >= 100 %}
-        <div class="slot {% if not b.sec_deputy %}empty{% endif %}" onclick="openPicker({{ b.bid }}, 'secondary')">
+        <div class="slot {% if not b.sec_deputy %}empty{% endif %}" 
+             style="{% if b.sec_deputy %}border-color: {{ b.sec_deputy.quality_color }};{% endif %}"
+             onclick="openPicker({{ b.bid }}, 'secondary')">
           {% if b.sec_deputy %}
             <div class="img-wrap"><img src="/static/cards/{{ b.sec_deputy.name }}.PNG" alt=""></div>
             <div class="info-row">
               <span class="role-tag sub">副将</span>
-              <span class="name">{{ b.sec_deputy.nick }}·{{ b.sec_deputy.name }}</span>
+              <div class="info-content">
+                <div class="stars">{% for _ in range(b.sec_deputy.star) %}★{% endfor %}</div>
+                <div class="name">{{ b.sec_deputy.nick }}·{{ b.sec_deputy.name }}</div>
+              </div>
             </div>
           {% else %}
             ＋
