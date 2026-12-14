@@ -582,12 +582,20 @@
       mailCache.forEach(m => {
         const item = document.createElement('div');
         item.className = 'mail-item';
+        
         let flag = '';
         if (m.gold > 0 || m.materials > 0) {
+          // 有奖励：显示已领/可领
           flag = m.is_claimed
             ? '<span class="flag flag-claimed">已领</span>'
             : '<span class="flag flag-unclaimed">可领</span>';
+        } else {
+          // ★ 无奖励：如果已读，显示已读标记
+          if (m.is_read) {
+            flag = '<span class="flag flag-claimed">已读</span>';
+          }
         }
+        
         item.innerHTML = `
           <span class="title">${m.title}${flag}</span>
           <span class="time">${m.created_at}</span>
