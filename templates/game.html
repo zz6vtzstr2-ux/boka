@@ -443,16 +443,17 @@
       <div class="user-block" style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
         
         <!-- 第一行：头像信息(左) + 邮箱(右) -->
-        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <a href="/profile" class="user-link">
+        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; flex-wrap: nowrap; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
+            <a href="/profile" class="user-link" style="flex-shrink: 0;">
               <img src="/static/avatars/{{ username }}.jpg" alt="" style="width: 48px; height: 48px; border-radius: 10px; border: 2px solid #d8d0bc; background: #fff;">
-              <span class="nickname" style="font-size: 18px; font-weight: bold; color: #2c3e50;">{{ nickname }}</span>
+              <span class="nickname" style="font-size: 18px; font-weight: bold; color: #2c3e50; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ nickname }}</span>
             </a>
-            <span class="capsule" style="padding: 6px 12px; border-radius: 20px; font-size: 14px; font-weight: bold; background: #e8f0ec; border: 1px solid #c8d8d0;">⚔️ {{ score }}</span>
+            <span class="capsule" style="padding: 6px 10px; border-radius: 20px; font-size: 14px; font-weight: bold; background: #e8f0ec; border: 1px solid #c8d8d0; white-space: nowrap; flex-shrink: 0;">⚔️ {{ score }}</span>
           </div>
 
-          <button class="mail-btn" id="mailBtn" onclick="openMail()" style="padding: 6px 12px; border-radius: 8px; font-size: 14px; background: #fdf6d8; border: 1px solid #f0e0a0; color: #8a6d1f; font-weight: bold; cursor: pointer; position: relative;">
+          <!-- ★ 核心修改：给按钮加了 white-space: nowrap 和 flex-shrink: 0 -->
+          <button class="mail-btn" id="mailBtn" onclick="openMail()" style="padding: 6px 12px; border-radius: 8px; font-size: 14px; background: #fdf6d8; border: 1px solid #f0e0a0; color: #8a6d1f; font-weight: bold; cursor: pointer; position: relative; white-space: nowrap; flex-shrink: 0;">
             ✉ 邮箱
             <span class="mail-badge" id="mailBadge" style="position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #d9534f; color: #fff; font-size: 10px; font-weight: bold; line-height: 16px; text-align: center;">0</span>
           </button>
