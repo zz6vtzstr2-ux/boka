@@ -309,6 +309,7 @@ class Mail(db.Model):
     title = db.Column(db.String(100), nullable=False)
     content = db.Column(db.Text, default="")
     gold = db.Column(db.Integer, default=0)
+    materials = db.Column(db.Integer, default=0)  # ★ 新增：建材
     is_read = db.Column(db.Boolean, default=False)
     is_claimed = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, nullable=False)
