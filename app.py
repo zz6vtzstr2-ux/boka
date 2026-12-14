@@ -599,7 +599,6 @@ def collect_all():
         
         dep_id = deputies.get(str(bid))
         dep_card = CARD_BY_ID.get(dep_id) if dep_id else None
-        
         sec_dep_id = secondary_deputies.get(str(bid))
         sec_dep_card = CARD_BY_ID.get(sec_dep_id) if sec_dep_id else None
         
@@ -607,23 +606,30 @@ def collect_all():
         if dep_card: output += building_output(dep_card, attr, level)
         if sec_dep_card: output += building_output(sec_dep_card, attr, level) * 0.5
         
-        copper_per_sec = (output * 8) / 3600.0
-        
+        max_sec = (8 + (level // 10)) * 3600
         last_str = blc.get(str(bid))
         last = datetime.fromisoformat(last_str) if last_str else now
-        delta_sec = (now - last).total_seconds()
-        max_sec = (8 + (level // 10)) * 3600
-        effective_sec = min(delta_sec, max_sec)
+        delta_sec = min((now - last).total_seconds(), max_sec)
         
-        copper_float = copper_per_sec * effective_sec
+        # ★ 核心离散逻辑：每 36 秒为一个周期
+        cycles = int(delta_sec // 36)
+        if cycles == 0:
+            continue # 不满 36 秒，直接跳过，进度条不动
+            
+        # 每个周期产出 output 的 1% (即 output / 100)
+        copper_float = cycles * (output / 100.0)
         copper_int = int(copper_float)
         
-        if copper_int > 0:
-            total_copper_int += copper_int
-            remain_copper = copper_float - copper_int
-            remain_sec = remain_copper / copper_per_sec
-            new_last = now - timedelta(seconds=remain_sec)
-            blc[str(bid)] = new_last.isoformat()
+        total_copper_int += copper_int
+        
+        # 计算剩下没提取的铜币，换算回它们占用的周期时间
+        remain_copper = copper_float - copper_int
+        remain_cycles = remain_copper / (output / 100.0)
+        
+        # 把没提取的时间 + 不满 36 秒的零头时间 退还给玩家
+        remainder_sec = delta_sec % 36
+        new_last = now - timedelta(seconds=(remain_cycles * 36 + remainder_sec))
+        blc[str(bid)] = new_last.isoformat()
             
     if total_copper_int == 0:
         return jsonify({"gold": 0, "silver": 0, "copper": 0})
@@ -673,15 +679,17 @@ def collect_one():
     if dep_card: output += building_output(dep_card, attr, level)
     if sec_dep_card: output += building_output(sec_dep_card, attr, level) * 0.5
         
-    copper_per_sec = (output * 8) / 3600.0
+    max_sec = (8 + (level // 10)) * 3600
     now = datetime.now()
     last_str = blc.get(bid)
     last = datetime.fromisoformat(last_str) if last_str else now
-    delta_sec = (now - last).total_seconds()
-    max_sec = (8 + (level // 10)) * 3600
-    effective_sec = min(delta_sec, max_sec)
+    delta_sec = min((now - last).total_seconds(), max_sec)
     
-    copper_float = copper_per_sec * effective_sec
+    cycles = int(delta_sec // 36)
+    if cycles == 0:
+        return jsonify({"gold": 0, "silver": 0, "copper": 0})
+        
+    copper_float = cycles * (output / 100.0)
     copper_int = int(copper_float)
     
     if copper_int == 0:
@@ -701,8 +709,9 @@ def collect_one():
     current_user.silver = current_user.silver % 100
     
     remain_copper = copper_float - copper_int
-    remain_sec = remain_copper / copper_per_sec
-    new_last = now - timedelta(seconds=remain_sec)
+    remain_cycles = remain_copper / (output / 100.0)
+    remainder_sec = delta_sec % 36
+    new_last = now - timedelta(seconds=(remain_cycles * 36 + remainder_sec))
     blc[bid] = new_last.isoformat()
     
     current_user.set_building_last_collect(blc)
@@ -4115,14 +4124,15 @@ def data_rank(mode):
 MAIL_KEEP_DAYS = 7
 
 def cleanup_expired_mails(user):
-    """惰性清理：已领取且超过 7 天的邮件"""
+    """惰性清理：已读或已领取且超过 7 天的邮件"""
     now = datetime.now()
     cutoff = now - timedelta(days=MAIL_KEEP_DAYS)
+    
+    # ★ 修改：只要邮件已读 或者 已领取，就参与过期删除
     Mail.query.filter(
         Mail.user_id == user.id,
-        Mail.is_claimed == True,
-        Mail.claimed_at != None,
-        Mail.claimed_at < cutoff,
+        db.or_(Mail.is_claimed == True, Mail.is_read == True),
+        Mail.created_at < cutoff,
     ).delete(synchronize_session=False)
     db.session.commit()
 
