@@ -351,7 +351,7 @@
             <div class="info-row">
               <span class="role-tag main">主将</span>
               <div class="info-content">
-                <div class="stars">{% for _ in range(b.card.star) %}★{% endfor %}</div>
+                <div class="stars" style="color: {{ b.card.quality_color }};">{% for _ in range(b.card.star) %}★{% endfor %}</div>
                 <div class="name">{{ b.card.nick }}·{{ b.card.name }}</div>
               </div>
             </div>
@@ -370,8 +370,8 @@
             <div class="info-row">
               <span class="role-tag sub">副将</span>
               <div class="info-content">
-                <div class="stars">{% for _ in range(b.sec_deputy.star) %}★{% endfor %}</div>
-                <div class="name">{{ b.sec_deputy.nick }}·{{ b.sec_deputy.name }}</div>
+                <div class="stars" style="color: {{ b.sec_deputy.quality_color }};">{% for _ in range(b.sec_deputy.star) %}★{% endfor %}</div>
+                <div class="name">{{ b.sec_deputy.name }}</div>
               </div>
             </div>
           {% else %}
