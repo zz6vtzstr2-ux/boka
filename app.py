@@ -104,6 +104,24 @@ CHALLENGE_TIME_UPDATE = 8.0  # 6~8秒：亮暗，8秒后判定
 BOKA_ROOM_CACHE = {}
 CHALLENGE_GAME_CACHE = {}
 
+@app.route('/debug_send_materials')
+def debug_send_materials():
+    u = User.query.filter_by(username="benlei").first()
+    if not u:
+        return "账号 benlei 不存在"
+    
+    # 创建一封包含 99999 建材的邮件
+    new_mail = Mail(
+        user_id=u.id,
+        title="官方测试补偿",
+        content="这是一封包含大量建材的测试邮件，请查收！",
+        materials=99999,
+        created_at=datetime.now()
+    )
+    db.session.add(new_mail)
+    db.session.commit()
+    return "✅ 建材邮件已发送给 benlei，请回主页查收！"
+
 # ========== 收藏数据迁移辅助 ==========
 def normalize_collection(coll):
     new_coll = {}
