@@ -265,6 +265,8 @@
       cursor: pointer;
       font-family: inherit;
       margin-top: 14px;
+      letter-spacing: 6px; /* ★ 新增：拉开文字字距 */
+      text-indent: 6px;    /* ★ 新增：让文字视觉居中 */
     }
     .mail-close:hover { background: #f9f5e8; }
 
@@ -343,6 +345,7 @@
     .mail-claim {
       width: 100%;
       padding: 12px;
+      margin-top: 16px; /* ★ 新增：拉开与正文的距离 */
       border: none;
       border-radius: 10px;
       background: #5bb8e8;
@@ -351,7 +354,8 @@
       font-weight: bold;
       cursor: pointer;
       font-family: inherit;
-      letter-spacing: 2px;
+      letter-spacing: 6px; /* ★ 新增：拉开文字字距 */
+      text-indent: 6px;    /* ★ 新增：让文字视觉居中 */
     }
     .mail-claim:hover:not(:disabled) { background: #4aa8d8; }
     .mail-claim:disabled {
