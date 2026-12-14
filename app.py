@@ -104,24 +104,6 @@ CHALLENGE_TIME_UPDATE = 8.0  # 6~8秒：亮暗，8秒后判定
 BOKA_ROOM_CACHE = {}
 CHALLENGE_GAME_CACHE = {}
 
-@app.route('/debug_send_materials')
-def debug_send_materials():
-    u = User.query.filter_by(username="benlei").first()
-    if not u:
-        return "账号 benlei 不存在"
-    
-    # 创建一封包含 99999 建材的邮件
-    new_mail = Mail(
-        user_id=u.id,
-        title="官方测试补偿",
-        content="这是一封包含大量建材的测试邮件，请查收！",
-        materials=99999,
-        created_at=datetime.now()
-    )
-    db.session.add(new_mail)
-    db.session.commit()
-    return "✅ 建材邮件已发送给 benlei，请回主页查收！"
-
 # ========== 收藏数据迁移辅助 ==========
 def normalize_collection(coll):
     new_coll = {}
@@ -650,13 +632,12 @@ def collect_all():
         delta_sec = min((now - last).total_seconds(), max_sec)
         
         # ★ 核心离散逻辑：每 36 秒为一个周期
-        cycles = int(delta_sec // 36)
-        if cycles == 0:
-            continue # 不满 36 秒，直接跳过，进度条不动
-            
-        # 每个周期产出 output 的 1% (即 output / 100)
+        cycles = float(delta_sec) / 36.0
         copper_float = cycles * (output / 100.0)
         copper_int = int(copper_float)
+        
+        if copper_int <= 0:
+            continue
         
         total_copper_int += copper_int
         
@@ -684,73 +665,6 @@ def collect_all():
     current_user.copper = current_user.copper % 100
     current_user.gold += current_user.silver // 100
     current_user.silver = current_user.silver % 100
-    
-    current_user.set_building_last_collect(blc)
-    db.session.commit()
-    return jsonify({"gold": gold, "silver": silver, "copper": copper})
-
-@app.route('/collect_one', methods=['POST'])
-@login_required
-def collect_one():
-    bid = str(request.json.get('bid'))
-    buildings_data = current_user.get_buildings()
-    building_cards = current_user.get_building_cards()
-    deputies = current_user.get_deputies()
-    secondary_deputies = current_user.get_secondary_deputies()
-    blc = current_user.get_building_last_collect()
-    
-    attr_map = {1: "lead", 2: "might", 3: "intel", 4: "politics", 5: "charm"}
-    attr = attr_map.get(int(bid))
-    if not attr: return jsonify({"error": "无效建筑"}), 400
-        
-    level = buildings_data.get(bid, 0)
-    card_id = building_cards.get(bid)
-    card = CARD_BY_ID.get(card_id) if card_id else None
-    if not card: return jsonify({"gold": 0, "silver": 0, "copper": 0})
-    
-    dep_id = deputies.get(bid)
-    dep_card = CARD_BY_ID.get(dep_id) if dep_id else None
-    sec_dep_id = secondary_deputies.get(bid)
-    sec_dep_card = CARD_BY_ID.get(sec_dep_id) if sec_dep_id else None
-    
-    output = building_output(card, attr, level)
-    if dep_card: output += building_output(dep_card, attr, level)
-    if sec_dep_card: output += building_output(sec_dep_card, attr, level) * 0.5
-        
-    max_sec = (8 + (level // 10)) * 3600
-    now = datetime.now()
-    last_str = blc.get(bid)
-    last = datetime.fromisoformat(last_str) if last_str else now
-    delta_sec = min((now - last).total_seconds(), max_sec)
-    
-    cycles = int(delta_sec // 36)
-    if cycles == 0:
-        return jsonify({"gold": 0, "silver": 0, "copper": 0})
-        
-    copper_float = cycles * (output / 100.0)
-    copper_int = int(copper_float)
-    
-    if copper_int == 0:
-        return jsonify({"gold": 0, "silver": 0, "copper": 0})
-        
-    gold = copper_int // 1000000
-    silver = (copper_int % 1000000) // 10000
-    copper = (copper_int % 10000) // 100
-    
-    current_user.gold += gold
-    current_user.silver += silver
-    current_user.copper += copper
-    
-    current_user.silver += current_user.copper // 100
-    current_user.copper = current_user.copper % 100
-    current_user.gold += current_user.silver // 100
-    current_user.silver = current_user.silver % 100
-    
-    remain_copper = copper_float - copper_int
-    remain_cycles = remain_copper / (output / 100.0)
-    remainder_sec = delta_sec % 36
-    new_last = now - timedelta(seconds=(remain_cycles * 36 + remainder_sec))
-    blc[bid] = new_last.isoformat()
     
     current_user.set_building_last_collect(blc)
     db.session.commit()
