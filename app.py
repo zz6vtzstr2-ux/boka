@@ -505,6 +505,21 @@ def buildings():
         sec_dep_id = secondary_deputies.get(str(bid))
         sec_dep_card = CARD_BY_ID.get(sec_dep_id) if sec_dep_id else None
         
+        # ★ 这里是修复后的部分，直接使用 app.py 已有的函数
+        def enrich_card(c):
+            if not c: return None
+            c2 = dict(c)
+            cid = str(c2["id"])
+            lv = coll.get(cid, {}).get("level", 1)
+            quality, star = level_to_quality_star(lv)
+            c2["quality_color"] = QUALITY_COLORS[quality]
+            c2["star"] = star
+            return c2
+            
+        card = enrich_card(card)
+        dep_card = enrich_card(dep_card)
+        sec_dep_card = enrich_card(sec_dep_card)
+        
         output = 0
         if card: output += building_output(card, attr, level)
         if dep_card: output += building_output(dep_card, attr, level)
@@ -554,14 +569,37 @@ def buildings():
 @login_required
 def buildings_picker(bid):
     coll = current_user.get_collection()
-    owned = [c for c in CARDS if str(c["id"]) in coll]
+    owned = []
+    for c in CARDS:
+        entry = coll.get(str(c["id"]))
+        if entry and entry.get("count", 0) > 0:
+            c2 = dict(c)
+            lv = entry.get("level", 1)
+            quality, star = level_to_quality_star(lv)
+            c2["quality_color"] = QUALITY_COLORS[quality]
+            c2["star"] = star
+            owned.append(c2)
+            
     building_cards = current_user.get_building_cards()
+    deputies = current_user.get_deputies()
+    secondary_deputies = current_user.get_secondary_deputies()
+    
     deployed = {}
     for b, cid in building_cards.items():
         if cid:
-            card = CARD_BY_ID.get(cid)
-            if card:
-                deployed[cid] = ATTR_NAMES[int(b)]
+            if ATTR_NAMES.get(int(b)):
+                deployed[str(cid)] = {"name": ATTR_NAMES[int(b)], "role": "主将"}
+                
+    for b, cid in deputies.items():
+        if cid:
+            if ATTR_NAMES.get(int(b)):
+                deployed[str(cid)] = {"name": ATTR_NAMES[int(b)], "role": "副将"}
+                
+    for b, cid in secondary_deputies.items():
+        if cid:
+            if ATTR_NAMES.get(int(b)):
+                deployed[str(cid)] = {"name": ATTR_NAMES[int(b)], "role": "副将"}
+
     return render_template('buildings_picker.html',
                            cards=owned, deployed=deployed, bid=int(bid))
 
