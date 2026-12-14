@@ -4168,15 +4168,27 @@ def mail_claim(mid):
         return jsonify({"error": "邮件不存在"}), 404
     if m.is_claimed:
         return jsonify({"error": "已领取"}), 400
-    if m.gold <= 0:
+        
+    # ★ 核心修复：必须把建材也判断进去
+    if m.gold <= 0 and (m.materials is None or m.materials <= 0):
         return jsonify({"error": "该邮件无奖励"}), 400
+        
     current_user.gold += m.gold
-    current_user.materials = (current_user.materials or 0) + (m.materials or 0) # ★ 新增
+    # ★ 核心修复：把建材加给用户
+    current_user.materials = (current_user.materials or 0) + (m.materials or 0)
+    
     m.is_claimed = True
     m.is_read = True
     m.claimed_at = datetime.now()
     db.session.commit()
-    return jsonify({"success": True, "gold": m.gold, "materials": m.materials, "total_gold": current_user.gold})
+    
+    return jsonify({
+        "success": True, 
+        "gold": m.gold, 
+        "materials": m.materials or 0, 
+        "total_gold": current_user.gold,
+        "total_materials": current_user.materials
+    })
 
 # ========== 我的资料 ==========
 # ---- 辅助函数：计算所有数据（极速 SQL 版） ----
