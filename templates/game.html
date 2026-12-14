@@ -575,7 +575,7 @@
         const item = document.createElement('div');
         item.className = 'mail-item';
         let flag = '';
-        if (m.gold > 0) {
+        if (m.gold > 0 || m.materials > 0) {
           flag = m.is_claimed
             ? '<span class="flag flag-claimed">已领</span>'
             : '<span class="flag flag-unclaimed">可领</span>';
@@ -599,11 +599,16 @@
       detailEl.style.display = 'block';
 
       let claimHtml = '';
-      if (m.gold > 0) {
+      if (m.gold > 0 || m.materials > 0) {
+        let rewardText = [];
+        if (m.gold > 0) rewardText.push(`${m.gold} 金币`);
+        if (m.materials > 0) rewardText.push(`${m.materials} 建材`);
+        let btnText = rewardText.join(' + ');
+
         if (m.is_claimed) {
           claimHtml = `<button class="mail-claim" disabled>已领取</button>`;
         } else {
-          claimHtml = `<button class="mail-claim" onclick="claimMail(${m.id})">领取 ${m.gold} 金币</button>`;
+          claimHtml = `<button class="mail-claim" onclick="claimMail(${m.id})">领取 ${btnText}</button>`;
         }
       }
       detailEl.innerHTML = `
