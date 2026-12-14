@@ -454,7 +454,7 @@
 
           <button class="mail-btn" id="mailBtn" onclick="openMail()" style="padding: 6px 12px; border-radius: 8px; font-size: 14px; background: #fdf6d8; border: 1px solid #f0e0a0; color: #8a6d1f; font-weight: bold; cursor: pointer; position: relative;">
             ✉ 邮箱
-            <span class="mail-badge" id="mailBadge" style="position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #d9534f; color: #fff; font-size: 10px; font-weight: bold; line-height: 16px; text-align: center; display: none;">0</span>
+            <span class="mail-badge" id="mailBadge" style="position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #d9534f; color: #fff; font-size: 10px; font-weight: bold; line-height: 16px; text-align: center;">0</span>
           </button>
         </div>
 
@@ -524,11 +524,13 @@
         if (data.error) return;
         mailCache = data.mails || [];
         const badge = document.getElementById('mailBadge');
+        
+        // ★ 核心修复：直接控制 display 属性，数值大于 0 就亮起
         if (data.unclaimed > 0) {
           badge.textContent = data.unclaimed;
-          badge.classList.add('show');
+          badge.style.display = 'inline-block';
         } else {
-          badge.classList.remove('show');
+          badge.style.display = 'none';
         }
       } catch (e) { /* 静默 */ }
     }
