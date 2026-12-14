@@ -256,16 +256,17 @@
     .mail-close {
       width: 100%;
       padding: 12px;
-      border: none;
       border-radius: 10px;
-      background: #5bb8e8;
-      color: #fff;
+      background: #ffffff;
+      color: #666;
+      border: 1px solid #d8d0bc;
       font-size: 15px;
       font-weight: bold;
       cursor: pointer;
       font-family: inherit;
       margin-top: 14px;
     }
+    .mail-close:hover { background: #f9f5e8; }
 
     .mail-list {
       overflow-y: auto;
@@ -344,7 +345,7 @@
       padding: 12px;
       border: none;
       border-radius: 10px;
-      background: #5cb85c;
+      background: #5bb8e8;
       color: #fff;
       font-size: 15px;
       font-weight: bold;
@@ -352,7 +353,7 @@
       font-family: inherit;
       letter-spacing: 2px;
     }
-    .mail-claim:hover:not(:disabled) { background: #4ea84e; }
+    .mail-claim:hover:not(:disabled) { background: #4aa8d8; }
     .mail-claim:disabled {
       background: #cccccc;
       cursor: not-allowed;
@@ -490,7 +491,7 @@
     <div class="mail-inner">
       <div class="mail-head" id="mailHead">
         <h3 id="mailHeadTitle">邮箱</h3>
-        <button class="mail-back" id="mailBack" style="display:none;" onclick="showMailList()">← 返回列表</button>
+        <button class="mail-back" id="mailBack" style="display:none;" onclick="showMailList()">返回列表</button>
       </div>
 
       <div class="mail-list" id="mailListView">
@@ -601,23 +602,29 @@
       const detailEl = document.getElementById('mailDetailView');
       detailEl.style.display = 'block';
 
-      let claimHtml = '';
+      // ★ 核心：把奖励文本放进正文里
+      let rewardHtml = '';
       if (m.gold > 0 || m.materials > 0) {
         let rewardText = [];
         if (m.gold > 0) rewardText.push(`${m.gold} 金币`);
         if (m.materials > 0) rewardText.push(`${m.materials} 建材`);
-        let btnText = rewardText.join(' + ');
+        rewardHtml = `<div style="color:#b85a6a; font-weight:bold; margin-top:10px; font-size:15px;">附件：${rewardText.join(' + ')}</div>`;
+      }
 
+      let claimHtml = '';
+      if (m.gold > 0 || m.materials > 0) {
         if (m.is_claimed) {
           claimHtml = `<button class="mail-claim" disabled>已领取</button>`;
         } else {
-          claimHtml = `<button class="mail-claim" onclick="claimMail(${m.id})">领取 ${btnText}</button>`;
+          claimHtml = `<button class="mail-claim" onclick="claimMail(${m.id})">领取</button>`;
         }
       }
+
       detailEl.innerHTML = `
         <h4>${m.title}</h4>
         <div class="detail-time">${m.created_at}</div>
         <div class="detail-body">${m.content || '（无正文）'}</div>
+        ${rewardHtml}
         ${claimHtml}
       `;
 
@@ -635,7 +642,12 @@
         alert(data.error);
         return;
       }
-      alert('领取成功，获得 ' + data.gold + ' 金币');
+      
+      let claimedText = [];
+      if(data.gold > 0) claimedText.push(data.gold + ' 金币');
+      if(data.materials > 0) claimedText.push(data.materials + ' 建材');
+      alert('领取成功，获得：' + (claimedText.length ? claimedText.join(' + ') : '奖励'));
+      
       await refreshMailBadge();
       await loadMailList();
       openMailDetail(mid);
