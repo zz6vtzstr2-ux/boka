@@ -239,6 +239,7 @@
     const ownedCards = {{ cards | tojson }};
     const deployedMap = {{ deployed | tojson }};
     const currentBid = {{ bid }};
+    const roleType = new URLSearchParams(window.location.search).get('role') || 'main';
     let selectedCard = null;
     let sortKey = 'rank';
 
@@ -319,10 +320,15 @@
 
     async function confirmPick() {
       if (!selectedCard) { alert('请选择英雄'); return; }
-      await fetch('/buildings/set_card', {
+      
+      await fetch('/buildings/set_role', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({bid: currentBid, card_id: selectedCard.id})
+        body: JSON.stringify({
+            bid: currentBid, 
+            card_id: selectedCard.id,
+            role_type: roleType
+        })
       });
       window.location.href = '/buildings';
     }
