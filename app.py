@@ -4122,6 +4122,7 @@ def mail_list():
             "title": m.title,
             "content": m.content,
             "gold": m.gold,
+            "materials": m.materials, # ★ 新增
             "is_read": m.is_read,
             "is_claimed": m.is_claimed,
             "created_at": m.created_at.strftime("%Y-%m-%d %H:%M"),
@@ -4152,11 +4153,12 @@ def mail_claim(mid):
     if m.gold <= 0:
         return jsonify({"error": "该邮件无奖励"}), 400
     current_user.gold += m.gold
+    current_user.materials = (current_user.materials or 0) + (m.materials or 0) # ★ 新增
     m.is_claimed = True
     m.is_read = True
     m.claimed_at = datetime.now()
     db.session.commit()
-    return jsonify({"success": True, "gold": m.gold, "total_gold": current_user.gold})
+    return jsonify({"success": True, "gold": m.gold, "materials": m.materials, "total_gold": current_user.gold})
 
 # ========== 我的资料 ==========
 # ---- 辅助函数：计算所有数据（极速 SQL 版） ----
@@ -4410,6 +4412,7 @@ with app.app_context():
         'CREATE INDEX IF NOT EXISTS ix_challenge_record_played_at ON challenge_record (played_at)',
         'CREATE INDEX IF NOT EXISTS ix_boss_fight_record_user_id ON boss_fight_record (user_id)',
         'ALTER TABLE "user" ADD COLUMN IF NOT EXISTS secondary_deputies TEXT DEFAULT \'{}\'',
+        'ALTER TABLE "mail" ADD COLUMN IF NOT EXISTS materials INTEGER DEFAULT 0',
     ]
     try:
         with db.engine.begin() as conn:
