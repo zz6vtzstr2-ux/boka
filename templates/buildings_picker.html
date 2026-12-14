@@ -17,47 +17,45 @@
     }
     .container { max-width: 868px; margin: 0 auto; }
 
+    /* ★ 新增：冻结顶部区域 */
+    .top-sticky {
+      position: sticky; top: 0; background-color: #e8e0cc;
+      z-index: 100; padding-bottom: 10px;
+    }
     .header {
-      background: rgba(255,255,255,0.92);
-      border: 1px solid #d8d0bc;
-      border-radius: 16px;
-      padding: 16px 20px;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
-      margin-bottom: 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255,255,255,0.92); border: 1px solid #d8d0bc;
+      border-radius: 16px; padding: 16px 20px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08); margin-bottom: 16px;
     }
     .title-block .page-name {
-      font-size: 28px;
-      font-weight: bold;
-      color: #2c3e50;
-      letter-spacing: 4px;
-      text-indent: 4px;
+      font-size: 28px; font-weight: bold; color: #2c3e50;
+      letter-spacing: 4px; text-indent: 4px;
     }
     .title-block .en {
-      font-size: 12px;
-      color: #999;
-      letter-spacing: 2px;
-      margin-top: 4px;
-      text-transform: uppercase;
+      font-size: 12px; color: #999; letter-spacing: 2px;
+      margin-top: 4px; text-transform: uppercase;
     }
+    
+    /* ★ 新增：顶部按钮样式 */
+    .header-actions { display: flex; gap: 10px; }
+    .btn-confirm, .btn-cancel {
+      padding: 10px 24px; border-radius: 10px; font-size: 15px;
+      font-weight: bold; font-family: inherit; letter-spacing: 2px;
+      cursor: pointer; border: none; transition: transform 0.15s;
+    }
+    .btn-confirm { background: #5bb8e8; color: #fff; }
+    .btn-confirm:hover { transform: translateY(-2px); background: #4aa8d8; }
+    .btn-cancel { background: #ffffff; color: #666; border: 1px solid #d8d0bc; }
+    .btn-cancel:hover { background: #f9f5e8; }
 
     .sort-bar {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 16px;
+      display: flex; gap: 8px; flex-wrap: wrap;
     }
     .sort-bar button {
-      padding: 10px 18px;
-      border: none;
-      border-radius: 12px;
-      cursor: pointer;
-      font-size: 14px;
-      font-weight: bold;
-      font-family: inherit;
-      letter-spacing: 2px;
-      text-indent: 2px;
-      color: #4a4a4a;
-      border: 1px solid #d8d0bc;
+      padding: 10px 18px; border: none; border-radius: 12px; cursor: pointer;
+      font-size: 14px; font-weight: bold; font-family: inherit;
+      letter-spacing: 2px; text-indent: 2px; color: #4a4a4a; border: 1px solid #d8d0bc;
     }
     .sort-bar button.active { box-shadow: inset 0 0 0 3px #5bb8e8; }
     .sort-rank { background: #e8e8e8; }
@@ -66,6 +64,19 @@
     .sort-intel { background: #d8c8e8; }
     .sort-politics { background: #f0dcb0; }
     .sort-charm { background: #e8b8c8; }
+
+    /* ★ 新增：派驻胶囊样式 */
+    .deployed-badge {
+      display: flex; align-items: center; border: 1px solid #d4a86b;
+      border-radius: 10px; overflow: hidden; font-size: 12px;
+      font-weight: bold; background: #fff; position: absolute;
+      top: -2px; left: 50%; transform: translateX(-50%);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1); z-index: 2;
+    }
+    .badge-left { padding: 3px 8px; background: #fdf6d8; color: #8a6d1f; }
+    .badge-right { padding: 3px 8px; border-left: 1px solid #d4a86b; }
+    .badge-right.main { color: #f5a623; }
+    .badge-right.sub { color: #999; }
 
     .card-grid {
       display: grid;
@@ -211,28 +222,30 @@
 </head>
 <body>
   <div class="container">
-    <div class="header">
-      <div class="title-block">
-        <div class="page-name">派驻英雄</div>
-        <div class="en">Assign Hero</div>
+    <div class="top-sticky">
+      <div class="header">
+        <div class="title-block">
+          <div class="page-name">派驻英雄</div>
+          <div class="en">Assign Hero</div>
+        </div>
+        <div class="header-actions">
+          <button class="btn-cancel" onclick="cancelPick()">取消</button>
+          <button class="btn-confirm" onclick="confirmPick()">确定</button>
+        </div>
       </div>
-    </div>
 
-    <div class="sort-bar" id="sortBar">
-      <button class="sort-rank active" onclick="sortBy('rank', this)">座次</button>
-      <button class="sort-lead" onclick="sortBy('lead', this)">统率</button>
-      <button class="sort-might" onclick="sortBy('might', this)">武力</button>
-      <button class="sort-intel" onclick="sortBy('intel', this)">智力</button>
-      <button class="sort-politics" onclick="sortBy('politics', this)">政治</button>
-      <button class="sort-charm" onclick="sortBy('charm', this)">魅力</button>
+      <div class="sort-bar" id="sortBar">
+        <button class="sort-rank active" onclick="sortBy('rank', this)">座次</button>
+        <button class="sort-lead" onclick="sortBy('lead', this)">统率</button>
+        <button class="sort-might" onclick="sortBy('might', this)">武力</button>
+        <button class="sort-intel" onclick="sortBy('intel', this)">智力</button>
+        <button class="sort-politics" onclick="sortBy('politics', this)">政治</button>
+        <button class="sort-charm" onclick="sortBy('charm', this)">魅力</button>
+      </div>
     </div>
 
     <div class="card-grid" id="cardGrid"></div>
 
-    <div class="btn-row">
-      <button class="btn btn-confirm" onclick="confirmPick()">确定</button>
-      <button class="btn btn-cancel" onclick="cancelPick()">取消</button>
-    </div>
   </div>
 
   <script>
@@ -258,15 +271,20 @@
       });
       grid.innerHTML = '';
       sorted.forEach(c => {
-        const deployedAt = deployedMap[c.id];
+        const deployedInfo = deployedMap[c.id];
         const wrapper = document.createElement('div');
         wrapper.className = 'card-wrap';
+        
         const div = document.createElement('div');
         div.className = 'card-item';
         if (selectedCard && selectedCard.id === c.id) {
           div.classList.add('selected');
         }
+        div.style.borderColor = c.quality_color || '#f0e0a0';
+        
         const maxAttr = 100;
+        const stars = '★'.repeat(c.star);
+        
         div.innerHTML = `
           <div class="card-pair">
             <div class="face">
@@ -276,42 +294,30 @@
               <div class="back-title">人物简介</div>
               <div class="back-bio">${c.info || ''}</div>
               <div class="attr-bars">
-                <div class="attr-bar">
-                  <div class="label">统率</div>
-                  <div class="bar-wrap"><div class="bar b-lead" style="height:${c.lead/maxAttr*100}%"></div></div>
-                  <div class="value">${c.lead}</div>
-                </div>
-                <div class="attr-bar">
-                  <div class="label">武力</div>
-                  <div class="bar-wrap"><div class="bar b-might" style="height:${c.might/maxAttr*100}%"></div></div>
-                  <div class="value">${c.might}</div>
-                </div>
-                <div class="attr-bar">
-                  <div class="label">智力</div>
-                  <div class="bar-wrap"><div class="bar b-intel" style="height:${c.intel/maxAttr*100}%"></div></div>
-                  <div class="value">${c.intel}</div>
-                </div>
-                <div class="attr-bar">
-                  <div class="label">政治</div>
-                  <div class="bar-wrap"><div class="bar b-politics" style="height:${c.politics/maxAttr*100}%"></div></div>
-                  <div class="value">${c.politics}</div>
-                </div>
-                <div class="attr-bar">
-                  <div class="label">魅力</div>
-                  <div class="bar-wrap"><div class="bar b-charm" style="height:${c.charm/maxAttr*100}%"></div></div>
-                  <div class="value">${c.charm}</div>
-                </div>
+                <!-- 属性条保持不变，省略展示 -->
+                <div class="attr-bar"><div class="label">统率</div><div class="bar-wrap"><div class="bar b-lead" style="height:${c.lead/maxAttr*100}%"></div></div><div class="value">${c.lead}</div></div>
+                <div class="attr-bar"><div class="label">武力</div><div class="bar-wrap"><div class="bar b-might" style="height:${c.might/maxAttr*100}%"></div></div><div class="value">${c.might}</div></div>
+                <div class="attr-bar"><div class="label">智力</div><div class="bar-wrap"><div class="bar b-intel" style="height:${c.intel/maxAttr*100}%"></div></div><div class="value">${c.intel}</div></div>
+                <div class="attr-bar"><div class="label">政治</div><div class="bar-wrap"><div class="bar b-politics" style="height:${c.politics/maxAttr*100}%"></div></div><div class="value">${c.politics}</div></div>
+                <div class="attr-bar"><div class="label">魅力</div><div class="bar-wrap"><div class="bar b-charm" style="height:${c.charm/maxAttr*100}%"></div></div><div class="value">${c.charm}</div></div>
               </div>
             </div>
           </div>
-          <div class="name">${c.nick}·${c.name}</div>
+          <div class="name">
+            <div class="stars" style="color:#f5a623;font-size:14px;letter-spacing:2px;margin-bottom:4px;">${stars}</div>
+            ${c.nick}·${c.name}
+          </div>
         `;
         div.onclick = () => { selectedCard = c; renderGrid(); };
         wrapper.appendChild(div);
-        if (deployedAt) {
+        
+        if (deployedInfo) {
           const mark = document.createElement('div');
-          mark.className = 'deployed-mark';
-          mark.textContent = deployedAt;
+          mark.className = 'deployed-badge';
+          mark.innerHTML = `
+            <div class="badge-left">${deployedInfo.name}</div>
+            <div class="badge-right ${deployedInfo.role === '主将' ? 'main' : 'sub'}">${deployedInfo.role}</div>
+          `;
           wrapper.appendChild(mark);
         }
         grid.appendChild(wrapper);
