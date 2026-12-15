@@ -567,20 +567,19 @@ def buildings_picker(bid):
     secondary_deputies = current_user.get_secondary_deputies()
     
     deployed = {}
+    ATTR_BG_COLORS = {1: "#5cb85c", 2: "#d9534f", 3: "#5bb8e8", 4: "#f0ad4e", 5: "#e8a0b0"}
+    
     for b, cid in building_cards.items():
-        if cid:
-            if ATTR_NAMES.get(int(b)):
-                deployed[str(cid)] = {"name": ATTR_NAMES[int(b)], "role": "主将"}
+        if cid and ATTR_NAMES.get(int(b)):
+            deployed[str(cid)] = {"name": ATTR_NAMES[int(b)], "role": "主将", "color": ATTR_BG_COLORS.get(int(b), "#8a6d1f")}
                 
     for b, cid in deputies.items():
-        if cid:
-            if ATTR_NAMES.get(int(b)):
-                deployed[str(cid)] = {"name": ATTR_NAMES[int(b)], "role": "副将"}
+        if cid and ATTR_NAMES.get(int(b)):
+            deployed[str(cid)] = {"name": ATTR_NAMES[int(b)], "role": "副将", "color": ATTR_BG_COLORS.get(int(b), "#8a6d1f")}
                 
     for b, cid in secondary_deputies.items():
-        if cid:
-            if ATTR_NAMES.get(int(b)):
-                deployed[str(cid)] = {"name": ATTR_NAMES[int(b)], "role": "副将"}
+        if cid and ATTR_NAMES.get(int(b)):
+            deployed[str(cid)] = {"name": ATTR_NAMES[int(b)], "role": "副将", "color": ATTR_BG_COLORS.get(int(b), "#8a6d1f")}
 
     return render_template('buildings_picker.html',
                            cards=owned, deployed=deployed, bid=int(bid))
