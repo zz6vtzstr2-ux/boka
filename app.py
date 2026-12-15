@@ -473,34 +473,29 @@ def buildings():
     now = datetime.now()
     blc_changed = False
     
+    def enrich_card(c):
+        if not c: return None
+        c2 = dict(c)
+        cid = str(c2["id"])
+        lv = coll.get(cid, {}).get("level", 1)
+        quality, star = level_to_quality_star(lv)
+        c2["quality_color"] = QUALITY_COLORS[quality]
+        c2["star"] = star
+        return c2
+
     result = []
     total = 0
     for bid, attr in ATTR_MAP.items():
         level = buildings_data.get(str(bid), 0)
         
         card_id = building_cards.get(str(bid))
-        card = CARD_BY_ID.get(card_id) if card_id else None
+        card = enrich_card(CARD_BY_ID.get(card_id)) if card_id else None
         
         dep_id = deputies.get(str(bid))
-        dep_card = CARD_BY_ID.get(dep_id) if dep_id else None
+        dep_card = enrich_card(CARD_BY_ID.get(dep_id)) if dep_id else None
         
         sec_dep_id = secondary_deputies.get(str(bid))
-        sec_dep_card = CARD_BY_ID.get(sec_dep_id) if sec_dep_id else None
-        
-        # ★ 这里是修复后的部分，直接使用 app.py 已有的函数
-        def enrich_card(c):
-            if not c: return None
-            c2 = dict(c)
-            cid = str(c2["id"])
-            lv = coll.get(cid, {}).get("level", 1)
-            quality, star = level_to_quality_star(lv)
-            c2["quality_color"] = QUALITY_COLORS[quality]
-            c2["star"] = star
-            return c2
-            
-        card = enrich_card(card)
-        dep_card = enrich_card(dep_card)
-        sec_dep_card = enrich_card(sec_dep_card)
+        sec_dep_card = enrich_card(CARD_BY_ID.get(sec_dep_id)) if sec_dep_id else None
         
         output = 0
         if card: output += building_output(card, attr, level)
@@ -511,7 +506,6 @@ def buildings():
         
         max_hours = 8 + (level // 10)
         max_sec = max_hours * 3600
-        
         last_str = blc.get(str(bid))
         
         if not card:
@@ -566,8 +560,8 @@ def buildings_picker(bid):
     deputies = current_user.get_deputies()
     secondary_deputies = current_user.get_secondary_deputies()
     
-    deployed = {}
     ATTR_BG_COLORS = {1: "#5cb85c", 2: "#d9534f", 3: "#5bb8e8", 4: "#f0ad4e", 5: "#e8a0b0"}
+    deployed = {}
     
     for b, cid in building_cards.items():
         if cid and ATTR_NAMES.get(int(b)):
@@ -584,18 +578,36 @@ def buildings_picker(bid):
     return render_template('buildings_picker.html',
                            cards=owned, deployed=deployed, bid=int(bid))
 
-@app.route('/buildings/set_card', methods=['POST'])
+@app.route('/buildings/set_role', methods=['POST'])
 @login_required
-def buildings_set_card():
+def buildings_set_role():
     bid = str(request.json.get('bid'))
     card_id = request.json.get('card_id')
+    role_type = request.json.get('role_type', 'main')
+    
     building_cards = current_user.get_building_cards()
+    deputies = current_user.get_deputies()
+    sec_deputies = current_user.get_secondary_deputies()
+    
     for b, cid in list(building_cards.items()):
-        if cid == card_id and b != bid:
-            del building_cards[b]
-    building_cards[bid] = card_id
+        if cid == card_id: del building_cards[b]
+    for b, cid in list(deputies.items()):
+        if cid == card_id: del deputies[b]
+    for b, cid in list(sec_deputies.items()):
+        if cid == card_id: del sec_deputies[b]
+
+    if role_type == 'main':
+        building_cards[bid] = card_id
+    elif role_type == 'deputy':
+        deputies[bid] = card_id
+    elif role_type == 'secondary':
+        sec_deputies[bid] = card_id
+        
     current_user.set_building_cards(building_cards)
+    current_user.set_deputies(deputies)
+    current_user.set_secondary_deputies(sec_deputies)
     db.session.commit()
+    
     return jsonify({"success": True})
 
 @app.route('/collect_all', methods=['POST'])
@@ -603,7 +615,6 @@ def buildings_set_card():
 def collect_all():
     buildings_data = current_user.get_buildings()
     building_cards = current_user.get_building_cards()
-    deputies = current_user.get_deputies()
     secondary_deputies = current_user.get_secondary_deputies()
     blc = current_user.get_building_last_collect()
     now = datetime.now()
@@ -616,13 +627,10 @@ def collect_all():
         card = CARD_BY_ID.get(card_id) if card_id else None
         if not card: continue
         
-        dep_id = deputies.get(str(bid))
-        dep_card = CARD_BY_ID.get(dep_id) if dep_id else None
         sec_dep_id = secondary_deputies.get(str(bid))
         sec_dep_card = CARD_BY_ID.get(sec_dep_id) if sec_dep_id else None
         
         output = building_output(card, attr, level)
-        if dep_card: output += building_output(dep_card, attr, level)
         if sec_dep_card: output += building_output(sec_dep_card, attr, level) * 0.5
         
         max_sec = (8 + (level // 10)) * 3600
@@ -630,31 +638,25 @@ def collect_all():
         last = datetime.fromisoformat(last_str) if last_str else now
         delta_sec = min((now - last).total_seconds(), max_sec)
         
-        # ★ 核心离散逻辑：每 36 秒为一个周期
-        cycles = float(delta_sec) / 36.0
-        copper_float = cycles * (output / 100.0)
+        if delta_sec < 36:
+            continue
+            
+        copper_float = (delta_sec / 36.0) * (output / 100.0)
         copper_int = int(copper_float)
         
-        if copper_int <= 0:
-            continue
-        
-        total_copper_int += copper_int
-        
-        # 计算剩下没提取的铜币，换算回它们占用的周期时间
-        remain_copper = copper_float - copper_int
-        remain_cycles = remain_copper / (output / 100.0)
-        
-        # 把没提取的时间 + 不满 36 秒的零头时间 退还给玩家
-        remainder_sec = delta_sec % 36
-        new_last = now - timedelta(seconds=(remain_cycles * 36 + remainder_sec))
-        blc[str(bid)] = new_last.isoformat()
+        if copper_int > 0:
+            total_copper_int += copper_int
+            used_sec = copper_int * 36.0 / (output / 100.0)
+            remain_sec = delta_sec - used_sec
+            new_last = now - timedelta(seconds=max(0, remain_sec))
+            blc[str(bid)] = new_last.isoformat()
             
     if total_copper_int == 0:
         return jsonify({"gold": 0, "silver": 0, "copper": 0})
         
-    gold = total_copper_int // 1000000
-    silver = (total_copper_int % 1000000) // 10000
-    copper = (total_copper_int % 10000) // 100
+    gold = total_copper_int // 10000
+    silver = (total_copper_int % 10000) // 100
+    copper = total_copper_int % 100
     
     current_user.gold += gold
     current_user.silver += silver
