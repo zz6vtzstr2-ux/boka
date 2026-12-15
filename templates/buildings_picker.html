@@ -17,10 +17,14 @@
     }
     .container { max-width: 868px; margin: 0 auto; }
 
-    /* ★ 新增：冻结顶部区域 */
     .top-sticky {
-      position: sticky; top: 0; background-color: #e8e0cc;
-      z-index: 100; padding-bottom: 10px;
+      position: sticky; top: 0; 
+      background-color: #e8e0cc;
+      padding-top: 16px;
+      padding-bottom: 10px;
+      z-index: 100;
+      box-shadow: 0 4px 10px rgba(232, 224, 204, 0.9); /* ★ 加上阴影防止视觉上漏底 */
+      margin-top: -16px; /* 抵消外层 padding */
     }
     .header {
       display: flex; justify-content: space-between; align-items: center;
@@ -46,7 +50,7 @@
     }
     .btn-confirm { background: #5bb8e8; color: #fff; }
     .btn-confirm:hover { transform: translateY(-2px); background: #4aa8d8; }
-    .btn-cancel { background: #ffffff; color: #666; border: 1px solid #d8d0bc; }
+    .btn-cancel { background: #ffffff !important; color: #666 !important; border: 1px solid #d8d0bc !important; }
     .btn-cancel:hover { background: #f9f5e8; }
 
     .sort-bar {
@@ -65,18 +69,11 @@
     .sort-politics { background: #f0dcb0; }
     .sort-charm { background: #e8b8c8; }
 
-    /* ★ 新增：派驻胶囊样式 */
-    .deployed-badge {
-      display: flex; align-items: center; border: 1px solid #d4a86b;
-      border-radius: 10px; overflow: hidden; font-size: 12px;
-      font-weight: bold; background: #fff; position: absolute;
-      top: -2px; left: 50%; transform: translateX(-50%);
-      box-shadow: 0 2px 6px rgba(0,0,0,0.1); z-index: 2;
-    }
-    .badge-left { padding: 3px 8px; background: #fdf6d8; color: #8a6d1f; }
-    .badge-right { padding: 3px 8px; border-left: 1px solid #d4a86b; }
-    .badge-right.main { color: #f5a623; }
-    .badge-right.sub { color: #999; }
+    .deployed-badge { display: flex; align-items: center; border: 1px solid #d4a86b; border-radius: 10px; overflow: hidden; font-size: 12px; font-weight: bold; background: #fff; position: absolute; top: -2px; left: 50%; transform: translateX(-50%); box-shadow: 0 2px 6px rgba(0,0,0,0.1); z-index: 2; }
+    .badge-left { padding: 3px 8px; border-right: 1px solid #d4a86b; }
+    .badge-right { padding: 3px 8px; }
+    .badge-right.main { background: linear-gradient(to right, #f5d76e, #f7b733); color: #fff; }
+    .badge-right.sub { background: linear-gradient(to right, #d8d8d8, #a8a8a8); color: #fff; }
 
     .card-grid {
       display: grid;
@@ -315,7 +312,7 @@
           const mark = document.createElement('div');
           mark.className = 'deployed-badge';
           mark.innerHTML = `
-            <div class="badge-left">${deployedInfo.name}</div>
+            <div class="badge-left" style="background-color: ${deployedInfo.color}; color: #fff;">${deployedInfo.name}</div>
             <div class="badge-right ${deployedInfo.role === '主将' ? 'main' : 'sub'}">${deployedInfo.role}</div>
           `;
           wrapper.appendChild(mark);
