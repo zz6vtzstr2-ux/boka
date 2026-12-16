@@ -111,7 +111,7 @@
       margin-top: 14px;
       padding-top: 14px;
       border-top: 1px solid #e8e0cc;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: 10px;
     }
     .collect-btn {
@@ -176,14 +176,14 @@
     .building-output {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       background: rgba(255,255,255,0.6);
-      padding: 10px 18px; /* 加大内边距，匹配左侧两行的高度 */
-      border-radius: 14px;
-      font-size: 20px; /* ★ 核心：字体加大 */
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 15px;
       font-weight: bold;
-      color: #2c3e50; /* 颜色稍微加深一点 */
-      white-space: nowrap; /* 防止数字变长换行 */
+      color: #2c3e50;
+      white-space: nowrap;
     }
 
     /* ★ 英雄区域（横向滑动） */
@@ -357,7 +357,7 @@
         <span class="capsule">建材 {{ materials }}</span>
       </div>
       <div class="output-row">
-        <span class="capsule">总产量 {{ total_output|round|int }}<span class="coin coin-copper"></span> / 小时</span>
+        <span class="capsule">{{ total_output|round|int }}<span class="coin coin-copper"></span> / 小时</span>
         <button class="collect-btn" onclick="collectAll()">一键领取</button>
       </div>
     </div>
@@ -385,7 +385,7 @@
                 <div class="stars" style="color: {{ b.card.quality_color }};">{% for _ in range(b.card.star) %}★{% endfor %}</div>
                 <div class="name">{{ b.card.name }}</div>
               </div>
-              <span class="output-tag">+{{ b.main_output }}<span class="coin coin-copper"></span>/时</span>
+              <span class="output-tag">{{ b.sec_output }}<span class="coin coin-copper"></span>/时</span>
             </div>
           {% else %}
             ＋
@@ -405,7 +405,7 @@
                 <div class="stars" style="color: {{ b.sec_deputy.quality_color }};">{% for _ in range(b.sec_deputy.star) %}★{% endfor %}</div>
                 <div class="name">{{ b.sec_deputy.name }}</div>
               </div>
-              <span class="output-tag">+{{ b.sec_output }}<span class="coin coin-copper"></span>/时</span>
+              <span class="output-tag">{{ b.sec_output }}<span class="coin coin-copper"></span>/时</span>
             </div>
           {% else %}
             ＋
