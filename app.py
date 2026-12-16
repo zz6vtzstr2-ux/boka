@@ -577,7 +577,7 @@ def buildings_picker(bid):
     deputies = current_user.get_deputies()
     secondary_deputies = current_user.get_secondary_deputies()
     
-    ATTR_BG_COLORS = {1: "#5cb85c", 2: "#d9534f", 3: "#5bb8e8", 4: "#f0ad4e", 5: "#e8a0b0"}
+    ATTR_BG_COLORS = {1: "#c8e0c8", 2: "#e8c8b8", 3: "#d8c8e8", 4: "#f0dcb0", 5: "#e8b8c8"}
     deployed = {}
     
     for b, cid in building_cards.items():
