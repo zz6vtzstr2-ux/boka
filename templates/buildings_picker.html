@@ -246,6 +246,28 @@
     .btn-confirm:hover { transform: translateY(-2px); background: #4aa8d8; }
     .btn-cancel { background: #fce8ec; color: #b85a6a; border: 1px solid #e8c8d0; }
     .btn-cancel:hover { background: #f8d8de; }
+ 
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 40px;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(44,110,90,0.95);
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 14px;
+      font-size: 15px;
+      font-weight: bold;
+      opacity: 0;
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+      z-index: 999;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  
   </style>
 </head>
 <body>
@@ -352,7 +374,12 @@
     }
 
     async function confirmPick() {
-      if (!selectedCard) { alert('请选择英雄'); return; }
+      if (!selectedCard) {
+        const t = document.getElementById('toast');
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2000);
+        return;
+      }
       
       await fetch('/buildings/set_role', {
         method: 'POST',
@@ -372,5 +399,8 @@
 
     renderGrid();
   </script>
+
+  <div class="toast" id="toast">请选择英雄</div>
+  
 </body>
 </html>
