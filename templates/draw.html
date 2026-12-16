@@ -278,7 +278,7 @@
     .attr-bar .bar-wrap {
       flex: 1;
       width: 22px;
-      background: #f5f0e0;
+      background: transparent;
       border-radius: 4px;
       display: flex;
       flex-direction: column;
@@ -324,8 +324,10 @@
       </span>
     </div>
 
-    <div class="draw-area">
-      <button class="draw-btn" id="drawBtn" onclick="drawCard()">买一包干脆面 · 2金币</button>
+    <div class="draw-area" style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+      <button class="draw-btn" onclick="drawCard(1)">买一包 · 2金币</button>
+      <button class="draw-btn" onclick="drawCard(12)">买半箱(12包) · 24金币</button>
+      <button class="draw-btn" onclick="drawCard(24)">买一箱(24包) · 48金币</button>
     </div>
 
     <div class="result-area" id="result">抽卡结果会显示在这里</div>
@@ -334,12 +336,16 @@
   <script>
     let drawing = false;
 
-    async function drawCard() {
+    async function drawCard(count) {
       if (drawing) return;
       drawing = true;
-      document.getElementById('drawBtn').disabled = true;
+      document.querySelectorAll('.draw-btn').forEach(b => b.disabled = true);
 
-      const res = await fetch('/draw_card', { method: 'POST' });
+      const res = await fetch('/draw_card', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ count: count })
+      });
       const data = await res.json();
       const el = document.getElementById('result');
 
@@ -349,28 +355,20 @@
         if (data.gold !== undefined) {
           document.getElementById('goldDisplay').textContent = data.gold;
         }
-        if (data.type === 'empty') {
-          el.innerHTML = `<div class="result-message">${data.message}</div>`;
-        } else if (data.type === 'double') {
-          el.innerHTML = `<div class="result-message">${data.message}</div><div class="cards">` +
-            data.cards.map((c, i) => renderCard(c, i, false)).join('') +
-            `</div>`;
-        } else {
-          el.innerHTML = `<div class="cards">` +
-            data.cards.map((c, i) => renderCard(c, i, data.first_time.includes(c.name))).join('') +
-            `</div>`;
-        }
+        el.innerHTML = `<div class="cards">` +
+          data.cards.map((c, i) => renderCard(c, i)).join('') +
+          `</div>`;
       }
 
       drawing = false;
-      document.getElementById('drawBtn').disabled = false;
+      document.querySelectorAll('.draw-btn').forEach(b => b.disabled = false);
     }
 
-    function renderCard(c, index, firstTime) {
+    function renderCard(c, index) {
       const maxAttr = 100;
       return `
         <div class="card-flip" id="card-${index}" onclick="flipCard(${index})">
-          ${firstTime ? '<div class="first-time">首次抽到</div>' : ''}
+          ${c.is_first ? '<div class="first-time">首次抽到</div>' : ''}
           <div class="card-inner">
             <div class="card-face card-front">
               <div class="img-wrap">
