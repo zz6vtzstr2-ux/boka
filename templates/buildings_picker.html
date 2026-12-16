@@ -291,7 +291,6 @@
               <div class="back-title">人物简介</div>
               <div class="back-bio">${c.info || ''}</div>
               <div class="attr-bars">
-                <!-- 属性条保持不变，省略展示 -->
                 <div class="attr-bar"><div class="label">统率</div><div class="bar-wrap"><div class="bar b-lead" style="height:${c.lead/maxAttr*100}%"></div></div><div class="value">${c.lead}</div></div>
                 <div class="attr-bar"><div class="label">武力</div><div class="bar-wrap"><div class="bar b-might" style="height:${c.might/maxAttr*100}%"></div></div><div class="value">${c.might}</div></div>
                 <div class="attr-bar"><div class="label">智力</div><div class="bar-wrap"><div class="bar b-intel" style="height:${c.intel/maxAttr*100}%"></div></div><div class="value">${c.intel}</div></div>
@@ -301,8 +300,8 @@
             </div>
           </div>
           <div class="name">
-            <div class="stars" style="color: ${c.quality_color}; font-size:14px; letter-spacing:2px; margin-bottom:4px;">${stars}</div>
-            ${c.nick}·${c.name}
+            <div class="stars" style="color:${c.quality_color}; font-size:14px; letter-spacing:2px; margin-bottom:4px;">${stars}</div>
+            ${c.name}
           </div>
         `;
         div.onclick = () => { selectedCard = c; renderGrid(); };
