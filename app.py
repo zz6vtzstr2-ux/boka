@@ -460,6 +460,9 @@ def donate():
     coll = ensure_collection_migrated(current_user)
     if card_id not in coll or coll[card_id]["count"] < 1:
         return jsonify({"error": "没有这张卡"}), 400
+    entry = coll[card_id]
+    if entry.get("level", 1) > 1 and entry["count"] <= 1:
+        return jsonify({"error": "已升星且仅剩 1 张的卡无法捐献"}), 400
     existing = ClassCollection.query.filter_by(card_id=int(card_id)).first()
     if existing:
         return jsonify({"error": "班级已收藏此卡"}), 400
