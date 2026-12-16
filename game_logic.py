@@ -10,15 +10,7 @@ from bonds_data import (
 
 # ========== 抽卡 ==========
 def draw_card():
-    roll = random.random()
-    if roll < 0.01:
-        return [], "empty"
-    elif roll < 0.03:
-        card = random.choice(CARDS)
-        return [card, card], "double"
-    else:
-        card = random.choice(CARDS)
-        return [card], "normal"
+    return [random.choice(CARDS)], "normal"
 
 # ========== 星级 / 等级 ==========
 def get_level(star, quality):
