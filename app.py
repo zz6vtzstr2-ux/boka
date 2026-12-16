@@ -341,26 +341,39 @@ def draw_page():
 @app.route('/draw_card', methods=['POST'])
 @login_required
 def draw_card_route():
-    if current_user.gold < 2:
+    data = request.get_json(silent=True) or {}
+    count = int(data.get('count', 1))
+    if count not in (1, 12, 24):
+        return jsonify({"error": "无效的购买数量"}), 400
+    
+    cost = count * 2
+    if current_user.gold < cost:
         return jsonify({"error": "金币不足"}), 400
-    current_user.gold -= 2
+    
+    current_user.gold -= cost
     coll = ensure_collection_migrated(current_user)
-    cards, result_type = draw_card()
-    if result_type == "empty":
-        db.session.commit()
-        return jsonify({"type": "empty", "message": "厂商忘放卡了", "gold": current_user.gold})
-    first_time = []
-    for card in cards:
+    
+    drawn_cards = []
+    for _ in range(count):
+        card = random.choice(CARDS)
         cid = str(card["id"])
-        if cid not in coll:
-            first_time.append(card["name"])
-            coll[cid] = {"count": 0, "level": 1}
+        is_first = False
+        if cid not in coll or coll[cid].get("count", 0) <= 0:
+            is_first = True
+            if cid not in coll:
+                coll[cid] = {"count": 0, "level": 1}
         coll[cid]["count"] += 1
+        c2 = dict(card)
+        c2["is_first"] = is_first
+        drawn_cards.append(c2)
+    
     current_user.set_collection(coll)
     db.session.commit()
-    if result_type == "double":
-        return jsonify({"type": "double", "cards": cards, "message": "双黄蛋", "first_time": first_time, "gold": current_user.gold})
-    return jsonify({"type": "normal", "cards": cards, "first_time": first_time, "gold": current_user.gold})
+    
+    return jsonify({
+        "cards": drawn_cards,
+        "gold": current_user.gold
+    })
 
 # ========== 收藏 ==========
 @app.route('/collection')
