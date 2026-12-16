@@ -240,6 +240,30 @@
       color: #fff; box-shadow: 0 0 4px rgba(168,168,168,0.5); border: 1px solid #999;
     }
 
+    /* ★ 英雄右侧实际产出标签 */
+    .output-tag {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      font-weight: bold;
+      color: #8a6d1f;
+      background: #fdf6d8;
+      border: 1px solid #f0e0a0;
+      padding: 3px 8px;
+      border-radius: 8px;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .output-tag .coin {
+      width: 10px;
+      height: 10px;
+      border-width: 1px;
+    }
+    
     .progress-wrap {
       margin-bottom: 14px;
     }
@@ -361,6 +385,7 @@
                 <div class="stars" style="color: {{ b.card.quality_color }};">{% for _ in range(b.card.star) %}★{% endfor %}</div>
                 <div class="name">{{ b.card.name }}</div>
               </div>
+              <span class="output-tag">+{{ b.main_output }}<span class="coin coin-copper"></span>/时</span>
             </div>
           {% else %}
             ＋
@@ -380,6 +405,7 @@
                 <div class="stars" style="color: {{ b.sec_deputy.quality_color }};">{% for _ in range(b.sec_deputy.star) %}★{% endfor %}</div>
                 <div class="name">{{ b.sec_deputy.name }}</div>
               </div>
+              <span class="output-tag">+{{ b.sec_output }}<span class="coin coin-copper"></span>/时</span>
             </div>
           {% else %}
             ＋
