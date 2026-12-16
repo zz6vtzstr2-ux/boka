@@ -497,13 +497,28 @@ def buildings():
         sec_dep_id = secondary_deputies.get(str(bid))
         sec_dep_card = enrich_card(CARD_BY_ID.get(sec_dep_id)) if sec_dep_id else None
         
+        main_out_val = 0
+        sec_out_val = 0
         output = 0
-        if card: output += building_output(card, attr, level)
-        if dep_card: output += building_output(dep_card, attr, level)
-        if sec_dep_card: output += building_output(sec_dep_card, attr, level) * 0.5
+
+        if card:
+            main_out_val = building_output(card, attr, level)
+            output += main_out_val
+        if sec_dep_card:
+            sec_out_val = building_output(sec_dep_card, attr, level) * 0.5
+            output += sec_out_val
             
         total += output
         
+        total_display = int(round(output))
+        main_display = int(round(main_out_val)) if card else 0
+        if sec_dep_card:
+            sec_display = total_display - main_display
+        else:
+            sec_display = 0
+            if card:
+                main_display = total_display
+
         max_hours = 8 + (level // 10)
         max_sec = max_hours * 3600
         last_str = blc.get(str(bid))
@@ -526,6 +541,8 @@ def buildings():
             "card": card, 
             "deputy": dep_card,
             "sec_deputy": sec_dep_card,
+            "main_output": main_display,
+            "sec_output": sec_display,
             "output": output, 
             "max_hours": max_hours,
             "accumulated": round(delta_sec / 3600, 2),
