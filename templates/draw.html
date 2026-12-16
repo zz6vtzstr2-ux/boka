@@ -15,7 +15,13 @@
       padding: 16px;
       min-height: 100vh;
     }
-    .container { max-width: 868px; margin: 0 auto; }
+    .container { 
+      max-width: 868px; 
+      margin: 0 auto; 
+      min-height: calc(100vh - 32px);
+      display: flex;
+      flex-direction: column;
+    }
 
     .header {
       display: flex;
@@ -140,6 +146,7 @@
       color: #aaa;
       font-size: 15px;
       min-height: 200px;
+      flex: 1;
     }
     .result-area .cards {
       display: flex;
