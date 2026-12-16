@@ -462,8 +462,15 @@
         body: JSON.stringify({bid: bid})
       });
       const data = await res.json();
-      if (data.error) { alert(data.error); return; }
+      if (data.error) { showTextToast(data.error); return; }
       location.reload();
+    }
+
+    function showTextToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
     }
 
     function openPicker(bid, roleType) {
