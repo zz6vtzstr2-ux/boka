@@ -18,13 +18,12 @@
     .container { max-width: 868px; margin: 0 auto; }
 
     .top-sticky {
-      position: sticky; top: 0; 
+      position: sticky;
+      top: 0;
       background-color: #e8e0cc;
-      padding-top: 16px;
-      padding-bottom: 10px;
       z-index: 100;
-      box-shadow: 0 4px 10px rgba(232, 224, 204, 0.9); /* ★ 加上阴影防止视觉上漏底 */
-      margin-top: -16px; /* 抵消外层 padding */
+      padding: 16px 0 16px 0;
+      margin-top: -16px;
     }
     .header {
       display: flex; justify-content: space-between; align-items: center;
@@ -79,12 +78,12 @@
       font-weight: bold;
       background: #fff;
       position: absolute;
-      top: 0; /* 从 -2px 改为 0，完全坐在卡片上方 */
+      top: 2px;
       left: 50%;
       transform: translateX(-50%);
       box-shadow: 0 2px 6px rgba(0,0,0,0.1);
       z-index: 2;
-      white-space: nowrap; /* 防止文字折行重叠 */
+      white-space: nowrap;
     }
     .badge-left {
       padding: 3px 8px;
@@ -110,10 +109,11 @@
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
       gap: 20px;
+      padding-top: 8px;
     }
     .card-wrap {
       position: relative;
-      padding-top: 26px; /* 从 14px 改为 26px，给徽章留出完整高度 */
+      padding-top: 14px;
     }
     .deployed-mark {
       position: absolute;
