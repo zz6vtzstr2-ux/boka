@@ -380,6 +380,7 @@ def draw_card_route():
 @login_required
 def collection():
     coll = ensure_collection_migrated(current_user)
+    class_ids = {r.card_id for r in ClassCollection.query.all()}
     cards_with_count = []
     for card in CARDS:
         cid = str(card["id"])
@@ -396,13 +397,16 @@ def collection():
             "quality": quality, "star": star,
             "quality_color": QUALITY_COLORS[quality],
             "upgrade_cost": level,
-            "can_upgrade": count >= level and level < 25,
+            "can_upgrade": count > level and level < 25,
+            "class_owned": card["id"] in class_ids,
         })
     owned_count = len(cards_with_count)
+    class_count = len(class_ids)
     return render_template('collection.html',
                            cards=cards_with_count,
                            all_cards=CARDS,
-                           owned_count=owned_count)
+                           owned_count=owned_count,
+                           class_count=class_count)
 
 @app.route('/class_collection')
 @login_required
@@ -421,9 +425,12 @@ def class_collection():
                           "donated_at": r.donated_at.strftime("%Y-%m-%d") if r.donated_at else ""})
         else:
             cards.append({**card, "owned": False})
+    coll = ensure_collection_migrated(current_user)
+    personal_count = sum(1 for c in CARDS if coll.get(str(c["id"]), {}).get("count", 0) > 0)
     return render_template('class_collection.html',
                            cards=cards,
-                           owned_count=owned_count)
+                           owned_count=owned_count,
+                           personal_count=personal_count)
 
 @app.route('/upgrade', methods=['POST'])
 @login_required
@@ -438,8 +445,8 @@ def upgrade():
     if level >= 25:
         return jsonify({"error": "已满级"}), 400
     cost = level
-    if count < cost:
-        return jsonify({"error": "同名卡不足"}), 400
+    if count <= cost:
+        return jsonify({"error": "至少保留 1 张，同名卡不足"}), 400
     entry["count"] -= cost
     entry["level"] += 1
     current_user.set_collection(coll)
