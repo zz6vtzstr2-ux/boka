@@ -600,6 +600,7 @@
 
   <script>
     const decksData = {{ decks | tojson }};
+    const maxAttrVal = {{ max_attr_val }};
     const fatigueData = {{ fatigue | tojson }};
     const ranksData = {{ ranks | tojson }};
     const activeBattle = {{ active_battle | tojson }};
@@ -652,7 +653,7 @@
         const sign = b.type === 'enemy' ? '-' : '+';
         return `<span class="${cls}" onclick='showBondModal("${encoded}")'>${b.name} ${sign}${Math.round(b.value*100)}%</span>`;
       }).join('');
-      const maxAttr = 100;
+      const maxAttr = maxAttrVal;
       return `
         <div class="card-pair-wrap">
           <div class="card-pair">
