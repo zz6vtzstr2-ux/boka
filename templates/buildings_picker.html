@@ -300,6 +300,7 @@
 
   <script>
     const ownedCards = {{ cards | tojson }};
+    const maxAttrVal = {{ max_attr_val }};
     const deployedMap = {{ deployed | tojson }};
     const currentBid = {{ bid }};
     const roleType = new URLSearchParams(window.location.search).get('role') || 'main';
@@ -332,7 +333,7 @@
         }
         div.style.borderColor = c.quality_color || '#f0e0a0';
         
-        const maxAttr = 100;
+        const maxAttr = maxAttrVal;
         const stars = '★'.repeat(c.star);
         
         div.innerHTML = `
