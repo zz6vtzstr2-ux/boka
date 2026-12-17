@@ -137,12 +137,11 @@
     .play-btn:active:not(:disabled) { transform: translateY(1px); background: #4aa8d8; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
     .play-btn:disabled { background: #ccc; cursor: not-allowed; box-shadow: none; }
     
-    /* ★ 核心新增：观战状态下的专属按钮样式 */
     .play-btn.spectating {
-      background: #5cb85c; /* 绿色 */
-      box-shadow: 0 4px 10px rgba(92,184,92,0.4);
-      pointer-events: none; /* 不可点击 */
-      opacity: 0.9;
+      background: #5cb85c;
+      box-shadow: none !important;
+      pointer-events: none;
+      cursor: default;
     }
 
     /* ===== 我的头像块 ===== */
@@ -426,6 +425,8 @@
     const myUsername = "{{ current_user.username }}";
     const isSpectator = {{ 'true' if is_spectator else 'false' }};
     const spectateTarget = "{{ spectate_target or '' }}";
+    const spectatorReturnMode = "{{ spectator_return_mode }}";
+    const myRoomCode = "{{ my_room_code }}";
     let myHand = {{ my_hand | tojson | default('[]', true) }};
     let myReady = [];
     let locked = false;
@@ -906,10 +907,18 @@
         const res = await fetch(url);
         const data = await res.json();
         
-        if (data.error) { 
-          if (isSpectator) window.location.href = '/boka/room/' + roomCode;
-          isPolling = false; 
-          return; 
+        if (data.error) {
+          if (isSpectator) {
+            if (spectatorReturnMode === 'battle') {
+              window.location.href = '/boka/room/' + roomCode + '/battle';
+            } else if (spectatorReturnMode === 'room' && myRoomCode) {
+              window.location.href = '/boka/room/' + myRoomCode;
+            } else {
+              window.location.href = '/boka';
+            }
+          }
+          isPolling = false;
+          return;
         }
 
         if (data.history) lastHistory = data.history;
@@ -1132,19 +1141,37 @@
     }
 
     async function exitResult() {
+      if (isSpectator) {
+        if (spectatorReturnMode === 'battle') {
+          window.location.href = '/boka/room/' + roomCode + '/battle';
+        } else if (spectatorReturnMode === 'room' && myRoomCode) {
+          window.location.href = '/boka/room/' + myRoomCode;
+        } else {
+          window.location.href = '/boka';
+        }
+        return;
+      }
       await fetch(`/boka/room/${roomCode}/quit`, { method: 'POST' });
-      // ★ 打完后点击退出，一律回到房间准备页
-      window.location.href = '/boka/room/' + roomCode; 
+      window.location.href = '/boka/room/' + roomCode;
     }
 
     function quitGame() { document.getElementById('quitModal').style.display = 'flex'; }
     function closeQuitModal() { document.getElementById('quitModal').style.display = 'none'; }
     
-    async function doQuit() { 
-      closeQuitModal(); 
-      await fetch(`/boka/room/${roomCode}/quit`, { method: 'POST' }); 
-      // ★ 顶部退出，也直接回房间页
-      window.location.href = '/boka/room/' + roomCode; 
+    async function doQuit() {
+      closeQuitModal();
+      if (isSpectator) {
+        if (spectatorReturnMode === 'battle') {
+          window.location.href = '/boka/room/' + roomCode + '/battle';
+        } else if (spectatorReturnMode === 'room' && myRoomCode) {
+          window.location.href = '/boka/room/' + myRoomCode;
+        } else {
+          window.location.href = '/boka';
+        }
+        return;
+      }
+      await fetch(`/boka/room/${roomCode}/quit`, { method: 'POST' });
+      window.location.href = '/boka/room/' + roomCode;
     }
     
     // ===== 记录功能 =====
