@@ -134,6 +134,21 @@ def level_to_quality_star(level):
     qualities = ["白", "绿", "蓝", "紫", "橙"]
     return qualities[quality_index], star
 
+def get_owned_max_attr(user):
+    coll = ensure_collection_migrated(user)
+    max_val = 1
+    for c in CARDS:
+        cid = str(c["id"])
+        entry = coll.get(cid)
+        if entry and entry.get("count", 0) > 0:
+            lv = entry.get("level", 1)
+            bonus = lv - 1
+            for attr in ("lead", "might", "intel", "politics", "charm"):
+                val = c[attr] + bonus
+                if val > max_val:
+                    max_val = val
+    return max_val
+
 # ========== 世界 Boss 周期管理 ==========
 BOSS_EPOCH_MONDAY = datetime(2026, 10, 5, 6, 0, 0)
 
@@ -392,8 +407,12 @@ def collection():
             continue
         level = entry["level"]
         quality, star = level_to_quality_star(level)
+        c2 = dict(card)
+        bonus = level - 1
+        for attr in ("lead", "might", "intel", "politics", "charm"):
+            c2[attr] = c2[attr] + bonus
         cards_with_count.append({
-            **card, "count": count, "level": level,
+            **c2, "count": count, "level": level,
             "quality": quality, "star": star,
             "quality_color": QUALITY_COLORS[quality],
             "upgrade_cost": level,
@@ -402,11 +421,13 @@ def collection():
         })
     owned_count = len(cards_with_count)
     class_count = len(class_ids)
+    max_attr_val = get_owned_max_attr(current_user)
     return render_template('collection.html',
                            cards=cards_with_count,
                            all_cards=CARDS,
                            owned_count=owned_count,
-                           class_count=class_count)
+                           class_count=class_count,
+                           max_attr_val=max_attr_val)
 
 @app.route('/class_collection')
 @login_required
@@ -487,9 +508,8 @@ def donate():
 def buildings():
     buildings_data = current_user.get_buildings()
     building_cards = current_user.get_building_cards()
-    deputies = current_user.get_deputies()
     secondary_deputies = current_user.get_secondary_deputies()
-    coll = current_user.get_collection()
+    coll = ensure_collection_migrated(current_user)
     owned = [c for c in CARDS if str(c["id"]) in coll]
     
     blc = current_user.get_building_last_collect()
@@ -504,6 +524,9 @@ def buildings():
         quality, star = level_to_quality_star(lv)
         c2["quality_color"] = QUALITY_COLORS[quality]
         c2["star"] = star
+        bonus = lv - 1
+        for attr in ("lead", "might", "intel", "politics", "charm"):
+            c2[attr] = c2[attr] + bonus
         return c2
 
     result = []
@@ -513,9 +536,6 @@ def buildings():
         
         card_id = building_cards.get(str(bid))
         card = enrich_card(CARD_BY_ID.get(card_id)) if card_id else None
-        
-        dep_id = deputies.get(str(bid))
-        dep_card = enrich_card(CARD_BY_ID.get(dep_id)) if dep_id else None
         
         sec_dep_id = secondary_deputies.get(str(bid))
         sec_dep_card = enrich_card(CARD_BY_ID.get(sec_dep_id)) if sec_dep_id else None
@@ -562,7 +582,7 @@ def buildings():
             "bid": bid, "name": ATTR_NAMES[bid], "attr": ATTR_CN[attr],
             "level": level, 
             "card": card, 
-            "deputy": dep_card,
+            "deputy": None,
             "sec_deputy": sec_dep_card,
             "main_output": main_display,
             "sec_output": sec_display,
@@ -584,7 +604,7 @@ def buildings():
 @app.route('/buildings/picker/<bid>')
 @login_required
 def buildings_picker(bid):
-    coll = current_user.get_collection()
+    coll = ensure_collection_migrated(current_user)
     owned = []
     for c in CARDS:
         entry = coll.get(str(c["id"]))
@@ -594,29 +614,33 @@ def buildings_picker(bid):
             quality, star = level_to_quality_star(lv)
             c2["quality_color"] = QUALITY_COLORS[quality]
             c2["star"] = star
+            bonus = lv - 1
+            for attr in ("lead", "might", "intel", "politics", "charm"):
+                c2[attr] = c2[attr] + bonus
             owned.append(c2)
-            
+
     building_cards = current_user.get_building_cards()
     deputies = current_user.get_deputies()
     secondary_deputies = current_user.get_secondary_deputies()
-    
+
     ATTR_BG_COLORS = {1: "#c8e0c8", 2: "#e8c8b8", 3: "#d8c8e8", 4: "#f0dcb0", 5: "#e8b8c8"}
     deployed = {}
-    
     for b, cid in building_cards.items():
         if cid and ATTR_NAMES.get(int(b)):
             deployed[str(cid)] = {"name": ATTR_NAMES[int(b)], "role": "主将", "color": ATTR_BG_COLORS.get(int(b), "#8a6d1f")}
-                
     for b, cid in deputies.items():
         if cid and ATTR_NAMES.get(int(b)):
             deployed[str(cid)] = {"name": ATTR_NAMES[int(b)], "role": "副将", "color": ATTR_BG_COLORS.get(int(b), "#8a6d1f")}
-                
     for b, cid in secondary_deputies.items():
         if cid and ATTR_NAMES.get(int(b)):
             deployed[str(cid)] = {"name": ATTR_NAMES[int(b)], "role": "副将", "color": ATTR_BG_COLORS.get(int(b), "#8a6d1f")}
 
+    max_attr_val = get_owned_max_attr(current_user)
     return render_template('buildings_picker.html',
-                           cards=owned, deployed=deployed, bid=int(bid))
+                           cards=owned,
+                           deployed=deployed,
+                           bid=int(bid),
+                           max_attr_val=max_attr_val)
 
 @app.route('/buildings/set_role', methods=['POST'])
 @login_required
@@ -656,19 +680,29 @@ def collect_all():
     buildings_data = current_user.get_buildings()
     building_cards = current_user.get_building_cards()
     secondary_deputies = current_user.get_secondary_deputies()
+    coll = ensure_collection_migrated(current_user)
     blc = current_user.get_building_last_collect()
     now = datetime.now()
+    
+    def add_level_attrs(card, cid):
+        if not card: return None
+        c2 = dict(card)
+        lv = coll.get(str(cid), {}).get("level", 1)
+        bonus = lv - 1
+        for attr in ("lead", "might", "intel", "politics", "charm"):
+            c2[attr] = c2[attr] + bonus
+        return c2
     
     total_copper_int = 0
     
     for bid, attr in ATTR_MAP.items():
         level = buildings_data.get(str(bid), 0)
         card_id = building_cards.get(str(bid))
-        card = CARD_BY_ID.get(card_id) if card_id else None
+        card = add_level_attrs(CARD_BY_ID.get(card_id), card_id) if card_id else None
         if not card: continue
         
         sec_dep_id = secondary_deputies.get(str(bid))
-        sec_dep_card = CARD_BY_ID.get(sec_dep_id) if sec_dep_id else None
+        sec_dep_card = add_level_attrs(CARD_BY_ID.get(sec_dep_id), sec_dep_id) if sec_dep_id else None
         
         output = building_output(card, attr, level)
         if sec_dep_card: output += building_output(sec_dep_card, attr, level) * 0.5
@@ -3755,11 +3789,23 @@ def world_boss():
     from bonds_data import (RELATION_BONDS, REGION_BONDS, POSITION_BONDS, ENEMY_BONDS)
     from game_logic import (calc_relation_bonus, calc_region_bonus, calc_position_bonus, calc_enemy_bonus)
 
+    def enrich_card(c):
+        if not c: return None
+        c2 = dict(c)
+        cid = str(c2["id"])
+        entry = coll.get(cid)
+        lv = entry.get("level", 1) if entry else 1
+        bonus = lv - 1
+        for attr in ("lead", "might", "intel", "politics", "charm"):
+            c2[attr] = c2[attr] + bonus
+        return c2
+
     decks = BossDeck.query.filter_by(user_id=current_user.id).all()
     my_decks = []
     for d in decks:
         card_ids = json_loads_safe(d.card_ids)
-        cards = [CARD_BY_ID.get(cid) for cid in card_ids if CARD_BY_ID.get(cid)]
+        cards = [enrich_card(CARD_BY_ID.get(cid)) for cid in card_ids if CARD_BY_ID.get(cid)]
+        cards = [c for c in cards if c]
         dmg = boss_deck_damage_with_bond(cards, today_weak, fatigue) if cards else 0
         names = [c["name"] for c in cards] if cards else []
         rel = calc_relation_bonus(names) if names else {}
@@ -3826,7 +3872,8 @@ def world_boss():
     active_battle_data = None
     if active_battle:
         card_ids = json_loads_safe(active_battle.card_ids)
-        cards = [CARD_BY_ID.get(cid) for cid in card_ids if CARD_BY_ID.get(cid)]
+        cards = [enrich_card(CARD_BY_ID.get(cid)) for cid in card_ids if CARD_BY_ID.get(cid)]
+        cards = [c for c in cards if c]
         now = datetime.now()
         total_secs = int((active_battle.ends_at - active_battle.started_at).total_seconds())
         passed = int((now - active_battle.started_at).total_seconds())
@@ -3847,7 +3894,8 @@ def world_boss():
                            cards=owned, fatigue=fatigue, decks=my_decks,
                            my_total_damage=my_total_damage, ranks=ranks,
                            today_count=today_count, remaining=remaining,
-                           active_battle=active_battle_data)
+                           active_battle=active_battle_data,
+                           max_attr_val=get_owned_max_attr(current_user))
 
 @app.route('/world_boss/picker')
 @login_required
@@ -3855,7 +3903,16 @@ def world_boss_picker():
     deck_id = request.args.get('deck_id')
     coll = ensure_collection_migrated(current_user)
     owned_ids = set(int(cid) for cid in coll.keys() if coll[cid].get("count", 0) > 0)
-    owned = [c for c in CARDS if c["id"] in owned_ids]
+    owned = []
+    for c in CARDS:
+        if c["id"] in owned_ids:
+            c2 = dict(c)
+            entry = coll.get(str(c["id"]))
+            lv = entry.get("level", 1) if entry else 1
+            bonus = lv - 1
+            for attr in ("lead", "might", "intel", "politics", "charm"):
+                c2[attr] = c2[attr] + bonus
+            owned.append(c2)
     selected_ids = []
     deck_name = ""
     if deck_id:
@@ -3864,7 +3921,8 @@ def world_boss_picker():
             selected_ids = json_loads_safe(d.card_ids)
             deck_name = d.name or f"卡组{d.id}"
     return render_template('world_boss_picker.html', cards=owned,
-                           selected_ids=selected_ids, deck_id=deck_id or "", deck_name=deck_name)
+                           selected_ids=selected_ids, deck_id=deck_id or "", deck_name=deck_name,
+                           max_attr_val=get_owned_max_attr(current_user))
 
 @app.route('/world_boss/deck/new', methods=['POST'])
 @login_required
@@ -3942,7 +4000,19 @@ def world_boss_attack():
     if today_count >= BOSS_DAILY_LIMIT:
         return jsonify({"error": "今日出战次数已用完"}), 400
     card_ids = json_loads_safe(d.card_ids)
-    cards = [CARD_BY_ID.get(cid) for cid in card_ids if CARD_BY_ID.get(cid)]
+    coll = ensure_collection_migrated(current_user)
+    cards = []
+    for cid in card_ids:
+        base = CARD_BY_ID.get(cid)
+        if not base:
+            continue
+        c2 = dict(base)
+        entry = coll.get(str(cid))
+        lv = entry.get("level", 1) if entry else 1
+        bonus = lv - 1
+        for attr in ("lead", "might", "intel", "politics", "charm"):
+            c2[attr] = c2[attr] + bonus
+        cards.append(c2)
     if not cards:
         return jsonify({"error": "卡组为空"}), 400
     wb = ensure_world_boss()
