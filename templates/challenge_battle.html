@@ -1057,8 +1057,7 @@
         else if (names.includes('扈三娘') || names.includes('宋江')) {
           isValid = false;
         } else {
-          // 其他任何合法的组合（比如水军两兄弟等）都放行，按钮亮起
-          html = `<span class="combo-name">组合</span>`;
+          isValid = false;
         }
       }
 
