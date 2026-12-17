@@ -366,6 +366,7 @@
   <script>
     const owned = {{ cards | tojson }};
     const allCards = {{ all_cards | tojson }};
+    const maxAttrVal = {{ max_attr_val }};
     document.getElementById('tab-personal').classList.add('active');
 
     function render() {
@@ -404,27 +405,27 @@
                     <div class="attr-bars">
                       <div class="attr-bar">
                         <div class="label">统率</div>
-                        <div class="bar-wrap"><div class="bar b-lead" style="height:${c.lead}%"></div></div>
+                        <div class="bar-wrap"><div class="bar b-lead" style="height:${(c.lead / maxAttrVal * 100).toFixed(1)}%"></div></div>
                         <div class="value">${c.lead}</div>
                       </div>
                       <div class="attr-bar">
                         <div class="label">武力</div>
-                        <div class="bar-wrap"><div class="bar b-might" style="height:${c.might}%"></div></div>
+                        <div class="bar-wrap"><div class="bar b-might" style="height:${(c.might / maxAttrVal * 100).toFixed(1)}%"></div></div>
                         <div class="value">${c.might}</div>
                       </div>
                       <div class="attr-bar">
                         <div class="label">智力</div>
-                        <div class="bar-wrap"><div class="bar b-intel" style="height:${c.intel}%"></div></div>
+                        <div class="bar-wrap"><div class="bar b-intel" style="height:${(c.intel / maxAttrVal * 100).toFixed(1)}%"></div></div>
                         <div class="value">${c.intel}</div>
                       </div>
                       <div class="attr-bar">
                         <div class="label">政治</div>
-                        <div class="bar-wrap"><div class="bar b-politics" style="height:${c.politics}%"></div></div>
+                        <div class="bar-wrap"><div class="bar b-politics" style="height:${(c.politics / maxAttrVal * 100).toFixed(1)}%"></div></div>
                         <div class="value">${c.politics}</div>
                       </div>
                       <div class="attr-bar">
                         <div class="label">魅力</div>
-                        <div class="bar-wrap"><div class="bar b-charm" style="height:${c.charm}%"></div></div>
+                        <div class="bar-wrap"><div class="bar b-charm" style="height:${(c.charm / maxAttrVal * 100).toFixed(1)}%"></div></div>
                         <div class="value">${c.charm}</div>
                       </div>
                     </div>
