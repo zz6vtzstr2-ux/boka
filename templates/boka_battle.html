@@ -837,11 +837,14 @@
     }
 
     function switchSpectateTarget(targetUsername) {
-      // 如果目标就是当前观战的人，不做反应
       if (targetUsername === spectateTarget) return;
-      
-      // 直接跳转到新目标的观战链接（哪怕是 ai_xxx 也直接跳）
-      window.location.href = `/boka/room/${roomCode}/battle?spectate=${targetUsername}`;
+      let fromParam;
+      if (isSpectator) {
+        fromParam = spectatorReturnMode === 'battle' ? 'battle' : spectatorReturnMode === 'room' ? 'room' : 'lobby';
+      } else {
+        fromParam = 'battle';
+      }
+      window.location.href = `/boka/room/${roomCode}/battle?spectate=${targetUsername}&from=${fromParam}`;
     }
 
      // ★ 电脑端环形布局控制器
