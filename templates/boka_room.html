@@ -339,7 +339,7 @@
 
           if (targetInGame) {
             // 局内人：一律显示观战按钮（我在局里则置灰）
-            rightHtml = `<button class="right-action-btn btn-spectate" ${canSpectate ? '' : 'disabled'} onclick="event.stopPropagation(); if(${canSpectate}) window.location.href='/boka/room/${ROOM_CODE}/battle?spectate=${p.username}'">观战</button>`;
+            rightHtml = `<button class="right-action-btn btn-spectate" ${canSpectate ? '' : 'disabled'} onclick="event.stopPropagation(); if(${canSpectate}) window.location.href='/boka/room/${ROOM_CODE}/battle?spectate=${p.username}&from=room'">观战</button>`;
           } else if (p.is_ai) {
             // ★ 核心：如果对方是 AI，且我是房主，就显示踢人；否则空置
             if (IS_OWNER) {
