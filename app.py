@@ -770,6 +770,19 @@ def level_to_ai_power_range(level):
     level = max(1, min(CHALLENGE_MAX_LEVEL, level))
     return (184 + level, 233 + level)
 
+def pick_ai_hero(level):
+    pool = sorted(
+        [c for c in CARDS if c["name"] not in AI_EXCLUDE_NAMES],
+        key=lambda c: c["atk"] + c["def"]
+    )
+    n = len(pool)
+    tier = min(7, max(0, (level - 1) // 100))
+    start = int(n * (7 - tier) / 8)
+    end = int(n * (8 - tier) / 8)
+    if end <= start:
+        end = min(n, start + 1)
+    return random.choice(pool[start:end])["name"]
+    
 def gen_ai_deck(target_min, target_max, level, max_tries=2000):
     pool = [c for c in CARDS if c["name"] not in AI_EXCLUDE_NAMES]
     best = None
@@ -995,6 +1008,7 @@ def challenge_start():
         "materials": 0,
         "card_pool": [],
         "beauty_left": 3,
+        "ai_hero": pick_ai_hero(level),
     }
     current_user.challenge_active_game = json_dumps_safe(game)
     db.session.commit()
@@ -1010,6 +1024,13 @@ def challenge_battle():
     if not isinstance(game, dict) or not game:
         return redirect(url_for('challenge', level=level))
 
+    ai_hero = game.get("ai_hero")
+    if not ai_hero:
+        ai_hero = pick_ai_hero(level)
+        game["ai_hero"] = ai_hero
+        current_user.challenge_active_game = json_dumps_safe(game)
+        db.session.commit()
+    
     my_hand = []
     for cid in game.get("my_hand", []):
         base = CARD_BY_ID.get(cid)
@@ -1027,6 +1048,7 @@ def challenge_battle():
                            username=current_user.username,
                            nickname=current_user.nickname or current_user.username,
                            level=level,
+                           ai_hero=ai_hero,
                            my_hand=my_hand)
 
 @app.route('/challenge/validate_combo', methods=['POST'])
