@@ -351,7 +351,7 @@
 
             spectateHtml = `
               <button class="spectate-btn" ${canSpectate ? '' : 'disabled'} 
-                      onclick="event.stopPropagation(); if(${canSpectate}) window.location.href='/boka/room/${r.room_id}/battle?spectate=${p.username}'">
+                      onclick="event.stopPropagation(); if(${canSpectate}) window.location.href='/boka/room/${r.room_id}/battle?spectate=${p.username}&from=lobby'">
                 观战
               </button>
             `;
