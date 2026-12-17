@@ -3340,6 +3340,18 @@ def boka_battle(room_code):
     
     display_nickname = me.nickname or me.username
     display_username = me.username
+
+    spectator_return_mode = "lobby"
+    my_room_code = ""
+    if is_spectator:
+        seated_gp = BokaGamePlayer.query.filter_by(game_id=game.id, username=current_user.username).first()
+        if seated_gp:
+            spectator_return_mode = "battle"
+        elif current_user.boka_room_id:
+            my_room = BokaRoom.query.get(current_user.boka_room_id)
+            if my_room:
+                spectator_return_mode = "room"
+                my_room_code = my_room.room_code
     
     return render_template('boka_battle.html',
                            room_code=room_code, room_id=room.id, game_id=game.id,
@@ -3350,6 +3362,8 @@ def boka_battle(room_code):
                            my_ready=json_loads_safe(me.ready_card) if me else [],
                            is_spectator=is_spectator, 
                            spectate_target=spectate_target or me.username,
+                           spectator_return_mode=spectator_return_mode,
+                           my_room_code=my_room_code,
                            view_username=display_username,
                            view_nickname=display_nickname)
     
