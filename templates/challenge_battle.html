@@ -648,10 +648,11 @@
 
   <div class="arena">
     <div class="side ai">
-      <div class="player-head">
-        <div class="ai-avatar-placeholder">第{{ level }}关</div>
+      <div class="player-head" onclick="showAIToast()" style="cursor:pointer;">
+        <img src="/static/cards/{{ ai_hero }}.PNG" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+        <div class="ai-avatar-placeholder" style="display:none;">第{{ level }}关</div>
         <div>
-          <div class="pname">电脑</div>
+          <div class="pname">第{{ level }}关</div>
           <div class="hand-count">手牌 <span id="aiHandCount">6</span></div>
         </div>
       </div>
@@ -667,7 +668,7 @@
 
   <div class="bottom-area">
     <div class="ready-row">
-      <div class="my-avatar-block">
+      <div class="my-avatar-block" onclick="showProfile('{{ username }}')" style="cursor:pointer;">
         <img src="/static/avatars/{{ username }}.jpg" alt="">
         <div class="pname">{{ nickname }}</div>
       </div>
@@ -755,6 +756,16 @@
       setTimeout(() => t.classList.remove('show'), 1600);
     }
 
+    function showAIToast() {
+      showToast('电脑玩家没有资料哦~');
+    }
+    function showProfile(username) {
+      const iframe = document.getElementById('profileIframe');
+      iframe.src = 'about:blank';
+      setTimeout(() => { iframe.src = '/user/' + username; }, 10);
+      document.getElementById('profileModal').style.display = 'flex';
+    }
+    
     let confirmResolver = null;
     function showConfirm(message) {
       document.getElementById('confirmMsg').textContent = message;
