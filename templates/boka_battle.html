@@ -162,6 +162,8 @@
       color: #666; 
       z-index: 10;
     }
+    .combo-info .atk-pill { background:#d89050; color:#fff; font-size:13px; font-weight:bold; padding:2px 8px; border-radius:8px; }
+    .combo-info .def-pill { background:#6ba0d0; color:#fff; font-size:13px; font-weight:bold; padding:2px 8px; border-radius:8px; }
     .hand-label { font-size: 12px; color: #888; padding-left: 4px; margin-bottom: 0; }
 
     /* ===== 侧边胶囊按钮 ===== */
@@ -427,6 +429,7 @@
     const spectateTarget = "{{ spectate_target or '' }}";
     const spectatorReturnMode = "{{ spectator_return_mode }}";
     const myRoomCode = "{{ my_room_code }}";
+    let comboReqId = 0;
     let myHand = {{ my_hand | tojson | default('[]', true) }};
     let myReady = [];
     let locked = false;
@@ -606,75 +609,71 @@
       }
 
       const names = myReady.map(c => c.name);
+      let comboName = '';
       let isValid = true;
+      let needStats = false;
 
-      // 1 张卡
       if (myReady.length === 1) {
         const c = myReady[0];
-        if (c.name === '扈三娘') infoEl.textContent = '美女';
-        else if (['白胜', '孙二娘'].includes(c.name)) infoEl.textContent = '炸弹';
-        else if (['林冲', '柴进', '燕青', '花荣', '徐宁'].includes(c.name)) infoEl.textContent = '帅哥';
-        else infoEl.textContent = '';
-      } 
-      // 多张卡
-      else {
-        // 双炸
+        if (c.name === '扈三娘') comboName = '美女';
+        else if (['白胜', '孙二娘'].includes(c.name)) comboName = '炸弹';
+        else if (['林冲', '柴进', '燕青', '花荣', '徐宁'].includes(c.name)) comboName = '帅哥';
+      } else {
         if (names.includes('白胜') && names.includes('孙二娘') && names.length === 2) {
-          infoEl.textContent = '双炸';
-        }
-        // 智多星
-        else if (names.includes('吴用') && names.length === 2) {
+          comboName = '双炸';
+        } else if (names.includes('吴用') && names.length === 2) {
           const other = myReady.find(c => c.name !== '吴用');
-          if (['林冲', '柴进', '燕青', '花荣', '徐宁'].includes(other.name)) {
-            infoEl.textContent = '智多星 帅哥';
-          } else if (!['扈三娘', '白胜', '孙二娘', '宋江'].includes(other.name)) {
-            infoEl.textContent = '智多星';
-          } else {
-            isValid = false;
-          }
-        }
-        // 五虎将
-        else if (['关胜', '林冲', '秦明', '呼延灼', '董平'].every(n => names.includes(n)) && names.length === 5) {
-          infoEl.textContent = '五虎将';
-        }
-        // 八虎骑
-        else if (['花荣', '徐宁', '杨志', '索超', '张清', '朱仝', '史进', '穆弘'].every(n => names.includes(n)) && names.length === 8) {
-          infoEl.textContent = '八虎骑';
-        }
-        // 风流威猛
-        else if (names.length === 2 && names.includes('花荣') && names.includes('徐宁')) {
-          infoEl.textContent = '风流威猛';
-        }
-        // 水军三兄弟
-        else if (names.length === 3 && names.includes('阮小二') && names.includes('阮小五') && names.includes('阮小七')) {
-          infoEl.textContent = '水军三兄弟';
-        }
-        // 黑白双煞
-        else if (names.length === 2 && names.includes('张顺') && names.includes('李逵')) {
-          infoEl.textContent = '黑白双煞';
-        }
-        // 打猎兄弟
-        else if (names.length === 2 && names.includes('解珍') && names.includes('解宝')) {
-          infoEl.textContent = '打猎兄弟';
-        }
-        // 非法组合拦截（多卡带美女/宋江）
-        else if (names.includes('扈三娘') || names.includes('宋江')) {
+          if (['林冲', '柴进', '燕青', '花荣', '徐宁'].includes(other.name)) comboName = '智多星 帅哥';
+          else if (!['扈三娘', '白胜', '孙二娘', '宋江'].includes(other.name)) comboName = '智多星';
+          else isValid = false;
+        } else if (['关胜', '林冲', '秦明', '呼延灼', '董平'].every(n => names.includes(n)) && names.length === 5) {
+          comboName = '五虎将';
+        } else if (['花荣', '徐宁', '杨志', '索超', '张清', '朱仝', '史进', '穆弘'].every(n => names.includes(n)) && names.length === 8) {
+          comboName = '八虎骑';
+        } else if (names.length === 2 && names.includes('花荣') && names.includes('徐宁')) {
+          comboName = '风流威猛';
+        } else if (names.length === 3 && names.includes('阮小二') && names.includes('阮小五') && names.includes('阮小七')) {
+          comboName = '水军三兄弟';
+        } else if (names.length === 2 && names.includes('张顺') && names.includes('李逵')) {
+          comboName = '黑白双煞';
+        } else if (names.length === 2 && names.includes('解珍') && names.includes('解宝')) {
+          comboName = '打猎兄弟';
+        } else if (names.includes('扈三娘') || names.includes('宋江')) {
           isValid = false;
         } else {
-          // ★ 如果不在上面所有合法组合的名单里，直接判定为非法组合！
-          isValid = false; 
+          isValid = false;
         }
+        if (isValid && comboName !== '双炸') needStats = true;
       }
 
       if (!isValid) {
         infoEl.textContent = '无效的组合';
-        infoEl.style.color = '#b85a6a'; // 红色警告
+        infoEl.style.color = '#b85a6a';
         window.lastComboValid = false;
-      } else {
-        infoEl.style.color = '#666'; // 正常颜色
-        window.lastComboValid = true;
+        updatePlayBtn();
+        return;
       }
-      
+
+      window.lastComboValid = true;
+      infoEl.style.color = '#666';
+      if (!comboName) {
+        infoEl.textContent = '';
+      } else if (needStats) {
+        infoEl.innerHTML = `<span class="combo-name">${comboName}</span>`;
+        const reqId = ++comboReqId;
+        fetch(`/boka/room/${roomCode}/validate_combo`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ card_ids: myReady.map(c => c.id) })
+        }).then(r => r.json()).then(data => {
+          if (reqId !== comboReqId) return;
+          if (data.valid && data.atk !== null && data.def !== null && data.atk !== undefined && data.def !== undefined) {
+            infoEl.innerHTML = `<span class="atk-pill">${data.atk}</span> <span class="combo-name">${comboName}</span> <span class="def-pill">${data.def}</span>`;
+          }
+        }).catch(() => {});
+      } else {
+        infoEl.textContent = comboName;
+      }
       updatePlayBtn();
     }
     
