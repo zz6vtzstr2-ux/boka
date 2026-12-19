@@ -1211,6 +1211,19 @@ def challenge_songjiang_draw():
     db.session.commit()
     return jsonify({"success": True, "picked_id": picked_id, "picked_level": picked_level})
 
+@app.route('/challenge/toggle_auto', methods=['POST'])
+@login_required
+def challenge_toggle_auto():
+    if not current_user.challenge_active_game:
+        return jsonify({"error": "无对局"}), 400
+    game = json_loads_safe(current_user.challenge_active_game)
+    if not isinstance(game, dict):
+        return jsonify({"error": "数据异常"}), 500
+    game["is_auto"] = not game.get("is_auto", False)
+    current_user.challenge_active_game = json_dumps_safe(game)
+    db.session.commit()
+    return jsonify({"success": True, "is_auto": game["is_auto"]})
+
 @app.route('/challenge/state')
 @login_required
 def challenge_state():
@@ -1223,6 +1236,20 @@ def challenge_state():
     t1 = time.time()
     if not isinstance(game, dict):
         return jsonify({"error": "数据异常"}), 500
+
+    if game.get("phase") == "selecting" and game.get("is_auto") and not game.get("finished"):
+        lv = int(game.get("level", level))
+        my_choice = _ai_pick_card(game, lv, "me")
+        if my_choice:
+            game["my_ready"] = list(my_choice)
+            game["my_hand"] = [c for c in game.get("my_hand", []) if c not in my_choice]
+            ai_choice = _ai_pick_card(game, lv, "ai")
+            game["ai_ready"] = ai_choice
+            if ai_choice:
+                game["ai_hand"] = [c for c in game.get("ai_hand", []) if c not in ai_choice]
+            _resolve_challenge_round(game)
+            current_user.challenge_active_game = json_dumps_safe(game)
+            db.session.commit()
 
     elapsed_since_reveal = None
 
@@ -1296,20 +1323,23 @@ def challenge_state():
         "elapsed_since_reveal": elapsed_since_reveal if elapsed_since_reveal is not None else -1,
         "beauty_left": game.get("beauty_left", 3),
         "all_loser": game.get("all_loser", False),
+        "is_auto": game.get("is_auto", False),
     })
 
 def challenge_ai_thresholds(level):
     step = max(0, (800 - max(1, min(800, level))) // 100)
     return 43 - step, 47 - step
     
-def _ai_pick_card(game, level):
-    ai_hand = game.get("ai_hand", [])
+def _ai_pick_card(game, level, side="ai"):
+    if side == "ai":
+        hand_key, lv_key = "ai_hand", "ai_level_map"
+    else:
+        hand_key, lv_key = "my_hand", "my_level_map"
+    ai_hand = game.get(hand_key, [])
     if not ai_hand:
         return []
-
     is_atk_round = (game.get("round_no", 1) % 2 == 1)
-    ai_lv = game.get("ai_level_map", {})
-
+    ai_lv = game.get(lv_key, {})
     hand = []
     for cid in ai_hand:
         base = CARD_BY_ID.get(cid)
@@ -1318,53 +1348,28 @@ def _ai_pick_card(game, level):
         lv = int(ai_lv.get(str(cid), 1))
         bonus = lv - 1
         hand.append({
-            "id": cid,
-            "name": base["name"],
-            "level": lv,
-            "atk": base["atk"] + bonus,
-            "def": base["def"] + bonus,
+            "id": cid, "name": base["name"], "level": lv,
+            "atk": base["atk"] + bonus, "def": base["def"] + bonus,
         })
     if not hand:
         return []
-
     hand_by_name = {}
     for c in hand:
         hand_by_name.setdefault(c["name"], []).append(c)
-
     songjiang = hand_by_name.get("宋江", [])
     songjiang_card = songjiang[0] if songjiang else None
-
-    # ===== 宋江自动抽卡换袋（与搏卡一致）=====
     pool = game.get("card_pool", [])
     if pool and songjiang_card:
         pool_powers = []
-        # ★ 计算挑战模式的阈值（最高 701-800 为 +90/+78，每 100 关递减 10）
-        step = max(0, (800 - max(1, min(800, level))) // 100)
-        bs_bonus = 90 - step * 10  # 白胜
-        sn_bonus = 78 - step * 10  # 孙二娘
-
         for entry in pool:
             if isinstance(entry, dict):
-                pid = entry.get("id")
-                plevel = entry.get("level", 1)
+                pid = entry.get("id"); plevel = entry.get("level", 1)
             else:
-                pid = entry
-                plevel = 1
+                pid = entry; plevel = 1
             pbase = CARD_BY_ID.get(pid)
-            if not pbase:
-                continue
+            if not pbase: continue
             pbonus = plevel - 1
-            base_power = pbase["atk"] + pbonus + pbase["def"] + pbonus
-            
-            # ★ 根据关卡加成
-            if pbase["name"] == "扈三娘":
-                pool_powers.append(base_power + 40)
-            elif pbase["name"] == "白胜":
-                pool_powers.append(base_power + bs_bonus)
-            elif pbase["name"] == "孙二娘":
-                pool_powers.append(base_power + sn_bonus)
-            else:
-                pool_powers.append(base_power)
+            pool_powers.append(pbase["atk"] + pbonus + pbase["def"] + pbonus)
         if pool_powers:
             avg_power = sum(pool_powers) / len(pool_powers)
             sj_power = songjiang_card["atk"] + songjiang_card["def"]
@@ -1372,140 +1377,83 @@ def _ai_pick_card(game, level):
                 idx = random.randrange(len(pool))
                 picked = pool.pop(idx)
                 if isinstance(picked, dict):
-                    picked_id = picked["id"]
-                    picked_level = picked.get("level", 1)
+                    picked_id = picked["id"]; picked_level = picked.get("level", 1)
                 else:
-                    picked_id = picked
-                    picked_level = 1
+                    picked_id = picked; picked_level = 1
                 pool.append({"id": songjiang_card["id"], "level": songjiang_card["level"]})
-                game["ai_hand"] = [cid for cid in ai_hand if cid != songjiang_card["id"]] + [picked_id]
-                game["ai_level_map"][str(picked_id)] = picked_level
+                game[hand_key] = [cid for cid in ai_hand if cid != songjiang_card["id"]] + [picked_id]
+                game[lv_key][str(picked_id)] = picked_level
                 game["card_pool"] = pool
-                return _ai_pick_card(game, level)
-
-    # ===== 组包（与搏卡一致）=====
+                return _ai_pick_card(game, level, side)
     used_ids = set()
     packages = []
-
     def try_combo(names):
-        if not all(n in hand_by_name for n in names):
-            return None
+        if not all(n in hand_by_name for n in names): return None
         picked = []
         for n in names:
             for c in hand_by_name[n]:
                 if c["id"] not in used_ids:
-                    picked.append(c)
-                    break
-            else:
-                return None
+                    picked.append(c); break
+            else: return None
         return picked
-
     def consume(cards):
-        for c in cards:
-            used_ids.add(c["id"])
-
-    for names in [
-        ["关胜", "林冲", "秦明", "呼延灼", "董平"],
-        ["阮小二", "阮小五", "阮小七"],
-        ["花荣", "徐宁"],
-        ["张顺", "李逵"],
-        ["解珍", "解宝"],
-    ]:
+        for c in cards: used_ids.add(c["id"])
+    for names in [["关胜","林冲","秦明","呼延灼","董平"],["阮小二","阮小五","阮小七"],["花荣","徐宁"],["张顺","李逵"],["解珍","解宝"]]:
         combo = try_combo(names)
         if combo:
-            consume(combo)
-            packages.append({"type": "combo", "cards": combo})
-
-    bahu_members = ["花荣", "徐宁", "杨志", "索超", "张清", "朱仝", "史进", "穆弘"]
-    bahu_available = [hand_by_name[n][0] for n in bahu_members
-                      if n in hand_by_name and hand_by_name[n][0]["id"] not in used_ids]
+            consume(combo); packages.append({"type":"combo","cards":combo})
+    bahu_members = ["花荣","徐宁","杨志","索超","张清","朱仝","史进","穆弘"]
+    bahu_available = [hand_by_name[n][0] for n in bahu_members if n in hand_by_name and hand_by_name[n][0]["id"] not in used_ids]
     if len(bahu_available) >= 8:
-        consume(bahu_available)
-        packages.append({"type": "combo", "cards": bahu_available})
-
-    for pair in [["阮小二", "阮小五"], ["阮小二", "阮小七"], ["阮小五", "阮小七"], ["张横", "张顺"]]:
+        consume(bahu_available); packages.append({"type":"combo","cards":bahu_available})
+    for pair in [["阮小二","阮小五"],["阮小二","阮小七"],["阮小五","阮小七"],["张横","张顺"]]:
         combo = try_combo(pair)
         if combo:
-            consume(combo)
-            packages.append({"type": "combo", "cards": combo})
-            break
-
+            consume(combo); packages.append({"type":"combo","cards":combo}); break
     wu = hand_by_name.get("吴用", [])
     if wu and wu[0]["id"] not in used_ids:
         wu_card = wu[0]
-        candidates = [c for c in hand
-                      if c["id"] not in used_ids
-                      and c["name"] != "吴用"
-                      and c["name"] not in ("扈三娘", "白胜", "孙二娘")]
+        candidates = [c for c in hand if c["id"] not in used_ids and c["name"] != "吴用" and c["name"] not in ("扈三娘","白胜","孙二娘")]
         if candidates:
             lowest = min(candidates, key=lambda c: c["atk"] + c["def"])
-            combo = [wu_card, lowest]
-            consume(combo)
-            packages.append({"type": "combo", "cards": combo})
-
-    FUNCTIONAL_NAMES = {"白胜", "孙二娘", "扈三娘"}
+            combo = [wu_card, lowest]; consume(combo); packages.append({"type":"combo","cards":combo})
+    FUNCTIONAL_NAMES = {"白胜","孙二娘","扈三娘"}
     for c in hand:
-        if c["id"] in used_ids:
-            continue
-        if c["name"] in FUNCTIONAL_NAMES:
-            packages.append({"type": "func", "cards": [c]})
-        else:
-            packages.append({"type": "single", "cards": [c]})
-
+        if c["id"] in used_ids: continue
+        if c["name"] in FUNCTIONAL_NAMES: packages.append({"type":"func","cards":[c]})
+        else: packages.append({"type":"single","cards":[c]})
     def package_stats(pkg):
         cards = pkg["cards"]
-        if len(cards) == 1:
-            return cards[0]["atk"], cards[0]["def"]
+        if len(cards) == 1: return cards[0]["atk"], cards[0]["def"]
         combo_cards = []
         for c in cards:
             base = CARD_BY_ID.get(c["id"])
-            if base:
-                combo_cards.append({**base, "level": c["level"]})
+            if base: combo_cards.append({**base, "level": c["level"]})
         atk, dfn, _ = calc_combo_stats(combo_cards)
         if atk is None or dfn is None:
-            atk = sum(c["atk"] for c in cards)
-            dfn = sum(c["def"] for c in cards)
+            atk = sum(c["atk"] for c in cards); dfn = sum(c["def"] for c in cards)
         return atk, dfn
-
-    for pkg in packages:
-        pkg["atk"], pkg["def"] = package_stats(pkg)
-
-    # ===== 分类 + 选组（搏卡版 + 阈值参数化）=====
+    for pkg in packages: pkg["atk"], pkg["def"] = package_stats(pkg)
     atk_thr, def_thr = challenge_ai_thresholds(level)
-    TOP_COMBOS = {"五虎将", "八虎骑", "水军三兄弟"}
+    TOP_COMBOS = {"五虎将","八虎骑","水军三兄弟"}
     atk_pkgs, def_pkgs, func_pkgs = [], [], []
     for pkg in packages:
-        if pkg["type"] == "func":
-            func_pkgs.append(pkg)
-            continue
+        if pkg["type"] == "func": func_pkgs.append(pkg); continue
         names = [c["name"] for c in pkg["cards"]]
         combo_name = None
         if len(pkg["cards"]) > 1:
             _, _, combo_name = calc_combo_stats(pkg["cards"])
         diff = pkg["atk"] - pkg["def"]
         is_single_linchong = (len(pkg["cards"]) == 1 and names[0] == "林冲")
-
-        if combo_name in TOP_COMBOS or is_single_linchong or diff >= atk_thr:
-            atk_pkgs.append(pkg)
-        if combo_name in TOP_COMBOS or (not is_single_linchong and diff <= def_thr):
-            def_pkgs.append(pkg)
-
-    if is_atk_round:
-        candidates = atk_pkgs + func_pkgs
-        fallback_key = "def"
-    else:
-        candidates = def_pkgs + func_pkgs
-        fallback_key = "atk"
-
-    if candidates:
-        chosen = random.choice(candidates)
+        if combo_name in TOP_COMBOS or is_single_linchong or diff >= atk_thr: atk_pkgs.append(pkg)
+        if combo_name in TOP_COMBOS or (not is_single_linchong and diff <= def_thr): def_pkgs.append(pkg)
+    if is_atk_round: candidates = atk_pkgs + func_pkgs; fallback_key = "def"
+    else: candidates = def_pkgs + func_pkgs; fallback_key = "atk"
+    if candidates: chosen = random.choice(candidates)
     else:
         all_pkgs = atk_pkgs + def_pkgs
-        if not all_pkgs:
-            return [hand[0]["id"]]
-        all_pkgs.sort(key=lambda p: p[fallback_key])
-        chosen = all_pkgs[0]
-
+        if not all_pkgs: return [hand[0]["id"]]
+        all_pkgs.sort(key=lambda p: p[fallback_key]); chosen = all_pkgs[0]
     return [c["id"] for c in chosen["cards"]]
 
 def _classify_play(cards):
