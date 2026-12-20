@@ -3074,10 +3074,14 @@ def resolve_boka_round(game):
     history.append(round_record)
     game.history = json_dumps_safe(history)
 
+    alive_now = [g for g in gps if len(json_loads_safe(g.hand)) > 0 and not g.surrendered]
+    alive_count_now = len(alive_now)
     for g in gps:
         if len(json_loads_safe(g.hand)) == 0 and g.finished_order is None and not g.surrendered:
             max_order = db.session.query(db.func.max(BokaGamePlayer.finished_order)).filter_by(game_id=game.id).scalar() or 0
             g.finished_order = max_order + 1
+            if g.rank is None:
+                g.rank = alive_count_now + 1
 
     alive = [g for g in gps if len(json_loads_safe(g.hand)) > 0 and not g.surrendered]
     alive_real = [g for g in alive if not g.username.startswith("ai_")]
@@ -3112,73 +3116,80 @@ def _finalize_round(game, gps, pool, round_record):
 
 def finish_boka_game(game, alive):
     gps = BokaGamePlayer.query.filter_by(game_id=game.id).all()
+    n = len(gps)
+
     survivors = [g for g in gps if g.username in [a.username for a in alive]]
     finished = [g for g in gps if g.finished_order is not None]
     surrendered = [g for g in gps if g.surrendered]
-    
-    finished.sort(key=lambda g: g.finished_order, reverse=True)
-    rank_order = []
-    for s in survivors: rank_order.append(s)
-    for f in finished: rank_order.append(f)
-    for s in surrendered:
-        if s not in rank_order: rank_order.append(s)
-            
-    n = len(rank_order)
 
-    for idx, g in enumerate(rank_order, start=1):
-        g.rank = idx
-        if g.username.startswith("ai_"):
-            g.score_change = 0
-            continue
-            
-        u = User.query.filter_by(username=g.username).first()
-        if not u: continue
-            
-        # ★ 你的新逻辑：除自己外的所有人（含AI算0）参与平均分
-        other_scores = []
-        for other_g in rank_order:
-            if other_g.username == g.username: continue
-            other_u = User.query.filter_by(username=other_g.username).first()
-            other_scores.append((other_u.score or 0) if other_u else 0)
-                
-        avg_score = sum(other_scores) / len(other_scores) if other_scores else 0
+    for g in finished:
+        if g.rank is None:
+            g.rank = n - (g.finished_order or 1) + 1
+    for g in surrendered:
+        if g.rank is None:
+            g.rank = g.surrendered_rank or n
+    for g in survivors:
+        g.rank = 1
 
-        old_score = u.score or 0
-        change = calc_boka_score_change(old_score, g.rank, n, avg_score)
-        new_score = old_score + change
-        
-        if u.max_score is None: u.max_score = 0
-        floor = (u.max_score // 1000) * 1000
-        if new_score < floor: new_score = floor
-        if new_score < 0: new_score = 0
-        if new_score > u.max_score: u.max_score = new_score
-            
-        g.score_change = new_score - old_score
-        u.score = new_score
+    groups = {}
+    for g in gps:
+        r = int(g.rank or n)
+        groups.setdefault(r, []).append(g)
+    sorted_ranks = sorted(groups.keys())
 
-        # ★ 新增：结算建材
-        # 计算这一局有几个真人
-        real_count = sum(1 for p in rank_order if not p.username.startswith("ai_"))
-        is_pure_ai = (real_count == 1)
-        mat_gained = 10 if is_pure_ai else 50
-        
-        u.materials = (u.materials or 0) + mat_gained
+    for r_start in sorted_ranks:
+        group = groups[r_start]
+        k = len(group)
+        r_end = min(n, r_start + k - 1)
+        for g in group:
+            g.rank = r_start
+            if g.username.startswith("ai_"):
+                g.score_change = 0
+                continue
+            u = User.query.filter_by(username=g.username).first()
+            if not u:
+                continue
 
-        u.boka_total_games = (u.boka_total_games or 0) + 1
-        u.boka_total_score = (u.boka_total_score or 0) + g.score_change
-       
-        rec = BokaGameRecord(
-            username=g.username, game_id=game.id, room_code=None,
-            rank=g.rank, player_count=n,
-            score_before=old_score, score_change=g.score_change,
-            score_after=new_score, played_at=datetime.now(),
-        )
-        db.session.add(rec)
-        
-    # ★ 核心：绝对不改 game.phase，保持 revealing，前端才知道要看 8 秒动画
+            other_scores = []
+            for other_g in gps:
+                if other_g.username == g.username:
+                    continue
+                other_u = User.query.filter_by(username=other_g.username).first()
+                other_scores.append((other_u.score or 0) if other_u else 0)
+            avg_score = sum(other_scores) / len(other_scores) if other_scores else 0
+
+            old_score = u.score or 0
+            total_change = 0
+            for rr in range(r_start, r_end + 1):
+                total_change += calc_boka_score_change(old_score, rr, n, avg_score)
+            change = round(total_change / k)
+
+            new_score = old_score + change
+            if u.max_score is None:
+                u.max_score = 0
+            floor = (u.max_score // 1000) * 1000
+            if new_score < floor:
+                new_score = floor
+            if new_score < 0:
+                new_score = 0
+            if new_score > u.max_score:
+                u.max_score = new_score
+
+            g.score_change = new_score - old_score
+            u.score = new_score
+
+            rec = BokaGameRecord(
+                username=g.username, game_id=game.id, room_code=None,
+                rank=g.rank, player_count=n,
+                score_before=old_score, score_change=g.score_change,
+                score_after=new_score, played_at=datetime.now(),
+            )
+            db.session.add(rec)
+
     game.finished_at = datetime.now()
     room = BokaRoom.query.get(game.room_id)
-    if room: room.status = "finished"
+    if room:
+        room.status = "finished"
     db.session.commit()
 
 def calc_boka_score_change(my_score, rank, total_players, avg_score):
@@ -3212,18 +3223,21 @@ def calc_boka_score_change(my_score, rank, total_players, avg_score):
         return -int(-base / coef)
         
 def calc_boka_layout(n, my_username, players):
-    if n == 1:
+    if n <= 1:
         areas = {"bottom": 1}
+    elif n == 2:
+        areas = {"top": 1, "bottom": 1}
+    elif n == 3:
+        areas = {"left": 1, "right": 1, "top": 0, "bottom": 1}
+    elif n == 4:
+        areas = {"top": 1, "left": 1, "right": 1, "bottom": 1}
     else:
-        rest = n - 1
-        top = 1
-        rest -= 1
-        if rest % 2 == 1:
-            top += 1
-            rest -= 1
-        left = rest // 2
-        right = rest // 2
+        top = 2 if n % 2 == 1 else 3
+        side_total = n - 1 - top
+        left = side_total // 2
+        right = side_total - left
         areas = {"top": top, "left": left, "right": right, "bottom": 1}
+
     others = [p for p in players if p.username != my_username]
     result = {}
     result[my_username] = {"side": "bottom", "index": 0}
