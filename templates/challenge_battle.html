@@ -158,15 +158,15 @@
     .played-area {
       position: relative;
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+      flex-wrap: nowrap;
+      gap: 0;
       justify-content: center;
-      align-items: center; /* 垂直居中，会自动把卡牌往下推 */
-      height: 160px;       /* 给足高度，上下留白自然就会居中 */
-      padding-top: 20px;   /* ★ 核心：顶部留出 20px 空间，防止星星顶到上面 */
+      align-items: center;
+      height: 160px;
+      padding-top: 20px;
       margin: 0;
     }
-    }
+  
     /* 当没牌或者展示问号时，不让内容撑开或收缩 */
     .played-area.empty::before {
       display: none;
@@ -871,6 +871,24 @@
       return div;
     }
 
+    function layoutPlayedCards(area) {
+      if (!area) return;
+      const cards = area.querySelectorAll('.hero-card');
+      const n = cards.length;
+      if (n === 0) return;
+      const cardW = 100;
+      const maxW = 200;
+      let step;
+      if (n <= 2) step = cardW;
+      else step = (maxW - cardW) / (n - 1);
+      cards.forEach((card, idx) => {
+        card.style.position = 'relative';
+        card.style.zIndex = String(idx + 1);
+        if (idx === 0) card.style.marginLeft = '0px';
+        else card.style.marginLeft = (step - cardW) + 'px';
+      });
+    }
+    
     function makeQmarkCard() {
       const div = document.createElement('div');
       div.className = 'qmark-card';
@@ -1038,6 +1056,8 @@
           }
           aiEl.appendChild(makeHeroCard(c, cls));
         });
+        layoutPlayedCards(myEl);
+        layoutPlayedCards(aiEl);
       }
     }
 
