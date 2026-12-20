@@ -3129,7 +3129,8 @@ def finish_boka_game(game, alive):
         if g.rank is None:
             g.rank = g.surrendered_rank or n
     for g in survivors:
-        g.rank = 1
+        if g.rank is None and not g.surrendered and g.finished_order is None:
+            g.rank = 1
 
     groups = {}
     for g in gps:
@@ -3736,15 +3737,10 @@ def boka_surrender(room_code):
     game_should_end = (len(all_alive) <= 1) or (len(real_alive) == 0)
 
     if game_should_end:
-        remaining_players = [g for g in all_players if g.username != me.username]
-        ai_survive = [g for g in remaining_players if not g.surrendered and len(json_loads_safe(g.hand)) > 0]
-        random.shuffle(ai_survive)
-        others = [g for g in remaining_players if g not in ai_survive]
+        # 真正的存活者：还有手牌且未弃卡（其他已弃卡/已出局的人由 finish_boka_game 自己处理）
+        real_survivors = [g for g in all_players if not g.surrendered and len(json_loads_safe(g.hand)) > 0]
 
-        # 存活 AI 排前面，其余按现状，弃卡的人放最后
-        final_order = ai_survive + others + [me]
-
-        finish_boka_game(game, final_order)
+        finish_boka_game(game, real_survivors)
         db.session.commit()
 
         return jsonify({
