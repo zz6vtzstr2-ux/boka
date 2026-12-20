@@ -333,7 +333,6 @@
       left: 50%;
       transform: translateX(-50%);
       background: #ffffff;
-      padding-top: 36px;
     }
     .my-hand-area {
       padding: 4px 16px 12px 16px;
@@ -688,13 +687,13 @@
 
     <div class="center-banner atk" id="centerBanner">本轮比攻</div>
 
-    <div class="side me">
+    <div class="side me" style="position: relative;">
+      <button id="myAutoBtn" class="my-auto-btn" onclick="toggleMyAuto()" style="position: absolute; left: 0; bottom: 0; margin: 0; z-index: 10;">托管</button>
       <div class="played-area empty" id="myPlayed"></div>
     </div>
   </div>
 
   <div class="bottom-area">
-    <button id="myAutoBtn" class="my-auto-btn" onclick="toggleMyAuto()" style="position: absolute; left: 16px; top: 4px; margin: 0; z-index: 10;">托管</button>
     <div class="ready-row">
       <div class="my-avatar-block" onclick="showProfile('{{ username }}')" style="cursor:pointer;">
         <img src="/static/avatars/{{ username }}.jpg" alt="">
