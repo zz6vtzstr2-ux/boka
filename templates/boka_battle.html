@@ -66,7 +66,7 @@
     .side .pname { font-size: 15px; font-weight: bold; color: #4a4a4a; }
     .side .hand-count { font-size: 12px; color: #888; }
     /* 原有的代码保留 */
-    .played-area { position: relative; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; height: 140px; margin-top: 0px; margin-bottom: 0; padding-top: 10px; }
+    .played-area { position: relative; display: flex; flex-wrap: nowrap; gap: 0; justify-content: center; align-items: center; height: 140px; margin-top: 0px; margin-bottom: 0; padding-top: 10px; }
 
     /* ★ 新增：给我的专属出牌区上锁，固定高度，绝不塌陷，绝不撑开！ */
     #play-myArea {
@@ -465,6 +465,24 @@
 
     let songjiangShownForCurrentSelection = false;
 
+    function layoutPlayedCards(area) {
+      if (!area) return;
+      const cards = area.querySelectorAll('.hero-card');
+      const n = cards.length;
+      if (n === 0) return;
+      const cardW = 100;
+      const maxW = 200;
+      let step;
+      if (n <= 2) step = cardW;
+      else step = (maxW - cardW) / (n - 1);
+      cards.forEach((card, idx) => {
+        card.style.position = 'relative';
+        card.style.zIndex = String(idx + 1);
+        if (idx === 0) card.style.marginLeft = '0px';
+        else card.style.marginLeft = (step - cardW) + 'px';
+      });
+    }
+    
     function makeQmarkCard() {
       const div = document.createElement('div');
       div.className = 'qmark-card';
@@ -569,6 +587,13 @@
           myArea.appendChild(makeQmarkCard());
         }
       }
+
+      playersData.forEach(p => {
+        if (p.username === myUsername) return;
+        const area = document.getElementById(`play-${p.username}`);
+        if (area) layoutPlayedCards(area);
+      });
+      layoutPlayedCards(myArea);
     }
 
     function renderHand() {
