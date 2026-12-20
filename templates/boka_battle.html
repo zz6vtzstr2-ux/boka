@@ -22,7 +22,6 @@
       display: flex; flex-direction: column; margin-top: 0; 
       width: 100vw; position: relative; left: 50%; transform: translateX(-50%);
       background: #ffffff; 
-      padding-top: 36px;
     }
 
     /* ★ 核心：统一左侧 12px，和上方 arena 的 padding 完全一致 */
@@ -343,14 +342,13 @@
     <div class="center-banner atk" id="centerBanner" style="margin: 10px 0;"></div>
 
     <!-- 我方出牌区 -->
-    <div class="side me" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+    <div class="side me" style="width: 100%; display: flex; flex-direction: column; align-items: center; position: relative;">
+      <button id="myAutoBtn" class="my-auto-btn" onclick="event.stopPropagation(); toggleMyAuto();" style="position: absolute; left: 0; bottom: 0; margin: 0; z-index: 10;">托管</button>
       <div id="play-myArea"></div>
     </div>
   </div> <!-- ★ 核心：这里必须闭合 arena，底部的白色背景才能横跨全屏 -->
 
   <div class="bottom-area">
-    <button id="myAutoBtn" class="my-auto-btn" onclick="event.stopPropagation(); toggleMyAuto();" style="position: absolute; left: 16px; top: 4px; margin: 0; z-index: 10;">托管</button>
-
     <!-- 头像、提示、出战按钮 -->
     <div class="ready-row" style="display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; min-height: 56px;">
       
