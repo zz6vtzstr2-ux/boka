@@ -19,10 +19,10 @@
     .arena { padding: 0px 12px; display: flex; flex-direction: column; align-items: center; min-height: 450px; }
     /* ★ 核心：不需要 100vw 的 hack，脱离 arena 后自然全宽 */
     .bottom-area { 
-      display: flex; flex-direction: column; 
-      margin-top: 0; 
-      width: 100%; 
+      display: flex; flex-direction: column; margin-top: 0; 
+      width: 100vw; position: relative; left: 50%; transform: translateX(-50%);
       background: #ffffff; 
+      padding-top: 36px;
     }
 
     /* ★ 核心：统一左侧 12px，和上方 arena 的 padding 完全一致 */
@@ -158,9 +158,13 @@
       display: flex; 
       align-items: center; 
       justify-content: center; 
+      gap: 6px;
       font-size: 14px; 
       color: #666; 
       z-index: 10;
+      max-width: calc(100% - 180px);
+      white-space: nowrap;
+      overflow: hidden;
     }
     .combo-info .atk-pill { background:#d89050; color:#fff; font-size:13px; font-weight:bold; padding:2px 8px; border-radius:8px; }
     .combo-info .def-pill { background:#6ba0d0; color:#fff; font-size:13px; font-weight:bold; padding:2px 8px; border-radius:8px; }
@@ -345,22 +349,18 @@
   </div> <!-- ★ 核心：这里必须闭合 arena，底部的白色背景才能横跨全屏 -->
 
   <div class="bottom-area">
+    <button id="myAutoBtn" class="my-auto-btn" onclick="event.stopPropagation(); toggleMyAuto();" style="position: absolute; left: 16px; top: 4px; margin: 0; z-index: 10;">托管</button>
 
-  <div class="bottom-area">
     <!-- 头像、提示、出战按钮 -->
-    <div class="ready-row" style="display: flex; align-items: center; justify-content: space-between;">
-      <!-- 左侧：头像和托管按钮水平并排 -->
-      <div style="display: flex; align-items: center; gap: 0px;">
-        <!-- ★ 宽度死死锁在 64px，和上方对手一样 -->
-        <div class="my-avatar-block" onclick="showProfile('{{ view_username }}')" style="cursor: pointer; width: 64px; margin: 0;">
-          {% if view_username.startswith('ai_') %}
-          <img src="/static/cards/{{ view_nickname }}.PNG" style="width: 44px; height: 44px; border-radius: 10px; border: 2px solid #5bb8e8; object-fit: cover; background: #fffdf5;">
-        {% else %}
-          <img src="/static/avatars/{{ view_username }}.jpg" onerror="this.src='/static/avatars/default.jpg'" style="width: 44px; height: 44px; border-radius: 10px; border: 2px solid #5bb8e8; object-fit: cover;">
-        {% endif %}
-          <div class="pname" style="font-size: 14px; font-weight: bold; margin-top: 4px; text-align: center;">{{ view_nickname }}</div>
-        </div>
-        <button id="myAutoBtn" class="my-auto-btn" onclick="event.stopPropagation(); toggleMyAuto();" style="margin-bottom: 18px;">托管</button>
+    <div class="ready-row" style="display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; min-height: 56px;">
+      
+      <div class="my-avatar-block" onclick="showProfile('{{ view_username }}')" style="cursor: pointer; width: 64px; margin: 0;">
+        {% if view_username.startswith('ai_') %}
+        <img src="/static/cards/{{ view_nickname }}.PNG" style="width: 44px; height: 44px; border-radius: 10px; border: 2px solid #5bb8e8; object-fit: cover; background: #fffdf5;">
+      {% else %}
+        <img src="/static/avatars/{{ view_username }}.jpg" onerror="this.src='/static/avatars/default.jpg'" style="width: 44px; height: 44px; border-radius: 10px; border: 2px solid #5bb8e8; object-fit: cover;">
+      {% endif %}
+        <div class="pname" style="font-size: 14px; font-weight: bold; margin-top: 4px; text-align: center;">{{ view_nickname }}</div>
       </div>
       
       <div class="combo-info" id="comboInfo">请选择卡牌</div>
