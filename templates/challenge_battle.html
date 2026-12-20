@@ -788,6 +788,7 @@
         if (data.error) { showToast(data.error); return; }
         isAuto = data.is_auto;
         updateAutoUI();
+        if (isAuto) pollState();
       } catch (e) { showToast('网络异常'); }
       finally { btn.disabled = false; }
     }
@@ -1386,6 +1387,7 @@
 
     renderHand();
     pollState();
+    startPolling();
   </script>
 
   <div id="profileModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.6); z-index:9999; justify-content:center; align-items:center;">
