@@ -4,6 +4,12 @@ import random
 import math
 from datetime import datetime, timedelta, date
 from flask import Flask, render_template, request, jsonify, redirect, url_for, send_from_directory, make_response
+import time as _time
+os.environ['TZ'] = 'Asia/Shanghai'
+try:
+    _time.tzset()
+except AttributeError:
+    pass
 from flask_login import LoginManager, login_user, login_required, logout_user, current_user
 from models import (
     db, User, ClassCollection,
@@ -21,7 +27,8 @@ from game_logic import (
     fatigue_coef, real_attr, boss_card_damage,
     boss_deck_damage, boss_deck_damage_with_bond,
     calc_bond_bonus_for_deck,
-    card_with_level,star_bonus,
+    calc_bonds_display, calc_damage_detail,
+    card_with_level, star_bonus,
 )
 
 app = Flask(__name__)
@@ -151,6 +158,15 @@ def get_owned_max_attr(user):
 
 # ========== 世界 Boss 周期管理 ==========
 BOSS_EPOCH_MONDAY = datetime(2026, 10, 5, 6, 0, 0)
+
+OFFICIAL_LAUNCH = datetime(2027, 1, 4, 6, 0, 0)
+
+def get_boss_display_level():
+    now = datetime.now()
+    if now < OFFICIAL_LAUNCH:
+        return 0
+    weeks = int((now - OFFICIAL_LAUNCH).total_seconds() // (7 * 24 * 3600))
+    return weeks + 1
 
 def get_current_week_num():
     now = datetime.now()
@@ -3792,7 +3808,6 @@ def world_boss():
     owned = [c for c in CARDS if c["id"] in owned_ids]
     fatigue = current_user.get_boss_fatigue()
 
-    from bonds_data import (RELATION_BONDS, REGION_BONDS, POSITION_BONDS, ENEMY_BONDS)
     from game_logic import (calc_relation_bonus, calc_region_bonus, calc_position_bonus, calc_enemy_bonus)
 
     def enrich_card(c):
@@ -3804,6 +3819,10 @@ def world_boss():
         bonus = lv - 1
         for attr in ("lead", "might", "intel", "politics", "charm"):
             c2[attr] = c2[attr] + bonus
+        c2["level"] = lv
+        quality, star = level_to_quality_star(lv)
+        c2["quality_color"] = QUALITY_COLORS[quality]
+        c2["star"] = star
         return c2
 
     decks = BossDeck.query.filter_by(user_id=current_user.id).all()
@@ -3814,64 +3833,33 @@ def world_boss():
         cards = [c for c in cards if c]
         dmg = boss_deck_damage_with_bond(cards, today_weak, fatigue) if cards else 0
         names = [c["name"] for c in cards] if cards else []
-        rel = calc_relation_bonus(names) if names else {}
-        reg = calc_region_bonus(names) if names else {}
-        pos = calc_position_bonus(names) if names else {}
-        ene = calc_enemy_bonus(names) if names else {}
-        active_bonds = []
-        if rel:
-            best_val = max(rel.values())
-            for bond in RELATION_BONDS:
-                hit_bond = None
-                for g in bond["groups"]:
-                    if all(n in names for n in g) and rel.get(g[0], None) == best_val:
-                        hit_bond = {"name": bond["name"], "members": g}
-                        break
-                if hit_bond:
-                    active_bonds.append({"type": "relation", "name": hit_bond["name"], "members": hit_bond["members"], "value": best_val})
-                    break
-        if reg:
-            best_val = max(reg.values())
-            for bond in REGION_BONDS:
-                hit = [n for n in bond["members"] if n in names]
-                if len(hit) >= 2 and reg.get(hit[0], None) == best_val:
-                    active_bonds.append({"type": "region", "name": bond["name"], "members": hit, "value": best_val})
-                    break
-        if pos:
-            best_val = max(pos.values())
-            for bond in POSITION_BONDS:
-                hit = [n for n in bond["members"] if n in names]
-                if len(hit) >= 2 and pos.get(hit[0], None) == best_val:
-                    active_bonds.append({"type": "position", "name": bond["name"], "members": hit, "value": best_val})
-                    break
-        if ene:
-            worst_val = max(ene.values())
-            for bond in ENEMY_BONDS:
-                for g in bond["groups"]:
-                    if all(n in names for n in g) and ene.get(g[0], None) == worst_val:
-                        active_bonds.append({"type": "enemy", "name": bond["name"], "members": g, "value": worst_val})
-                        break
-                else:
-                    continue
-                break
+
+        bonds_display = calc_bonds_display(names) if names else {}
         for c in cards:
-            my_bonds = []
-            for b in active_bonds:
-                if c["name"] in b["members"]:
-                    my_bonds.append(b)
-            c["my_bonds"] = my_bonds
-        my_decks.append({"id": d.id, "name": d.name or f"卡组{d.id}", "cards": cards, "damage": dmg, "bonds": active_bonds})
+            c["my_bonds"] = bonds_display.get(c["name"], [])
+
+        detail = calc_damage_detail(cards, today_weak, fatigue) if cards else {"total": 0, "cards": []}
+
+        my_decks.append({
+            "id": d.id, "name": d.name or f"卡组{d.id}",
+            "cards": cards, "damage": dmg, "detail": detail,
+        })
 
     my_dmg = BossDamage.query.filter_by(user_id=current_user.id, week_num=current_week).first()
     my_total_damage = my_dmg.total_damage if my_dmg else 0
     all_records = BossDamage.query.filter_by(week_num=current_week).order_by(BossDamage.total_damage.desc()).all()
+    uids = [r.user_id for r in all_records]
+    users_map = {u.id: u for u in User.query.filter(User.id.in_(uids)).all()} if uids else {}
     ranks = []
-    for idx, r in enumerate(all_records, start=1):
-        u = User.query.get(r.user_id)
-        if u:
-            ranks.append({"rank": idx, "nickname": u.nickname or u.username,
-                          "username": u.username, "avatar": f"/static/avatars/{u.username}.jpg",
-                          "damage": r.total_damage, "is_me": r.user_id == current_user.id})
+    rank_counter = 0
+    for r in all_records:
+        u = users_map.get(r.user_id)
+        if not u or u.username.startswith('ai_'):
+            continue
+        rank_counter += 1
+        ranks.append({"rank": rank_counter, "nickname": u.nickname or u.username,
+                      "username": u.username, "avatar": f"/static/avatars/{u.username}.jpg",
+                      "damage": r.total_damage, "is_me": r.user_id == current_user.id})
     today_count = get_today_battle_count(current_user.id)
     remaining = max(0, BOSS_DAILY_LIMIT - today_count)
     active_battle = get_active_battle(current_user.id)
@@ -3901,6 +3889,7 @@ def world_boss():
                            my_total_damage=my_total_damage, ranks=ranks,
                            today_count=today_count, remaining=remaining,
                            active_battle=active_battle_data,
+                           boss_display_level=get_boss_display_level(),
                            max_attr_val=get_owned_max_attr(current_user))
 
 @app.route('/world_boss/picker')
