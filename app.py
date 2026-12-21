@@ -233,7 +233,11 @@ def ensure_world_boss():
         db.session.commit()
         return wb
     if wb.week_num != current_week:
-        payout_for_week(wb.week_num, wb.current_hp > 0)
+        try:
+            payout_for_week(wb.week_num, wb.current_hp > 0)
+        except Exception as e:
+            db.session.rollback()
+            print(f"⚠️ payout_for_week outer failed: {e}", flush=True)
         # 清理上周未完成的 Battle
         BossBattle.query.filter(
             BossBattle.week_num < current_week,
@@ -262,71 +266,85 @@ def get_today_weak_attr(wb):
     return schedule[idx]
 
 def payout_for_week(week_num, killed):
-    records = BossDamage.query.filter_by(week_num=week_num).all()
-    if not records:
-        return
-    records.sort(key=lambda r: r.total_damage, reverse=True)
-    first_reward = BOSS_FIRST_REWARD_BASE + (week_num - 1) * BOSS_FIRST_REWARD_STEP
-    multiplier = 1.0 if killed else 0.5
+    try:
+        records = BossDamage.query.filter_by(week_num=week_num).all()
+        if not records:
+            return
+        records.sort(key=lambda r: r.total_damage, reverse=True)
+        first_reward = BOSS_FIRST_REWARD_BASE + (week_num - 1) * BOSS_FIRST_REWARD_STEP
+        multiplier = 1.0 if killed else 0.5
 
-    top_user = None
-    top_damage = 0
-    for r in records:
-        u = db.session.get(User, r.user_id)
-        if u and not u.username.startswith('ai_'):
-            top_user = u
-            top_damage = r.total_damage
-            break
-    top_name = (top_user.nickname or top_user.username) if top_user else "无"
+        top_user = None
+        top_damage = 0
+        for r in records:
+            u = db.session.get(User, r.user_id)
+            if u and not u.username.startswith('ai_'):
+                top_user = u
+                top_damage = r.total_damage
+                break
+        top_name = (top_user.nickname or top_user.username) if top_user else "无"
 
-    battle_word = "击杀成功（全额奖励）" if killed else "未击杀（奖励减半）"
+        battle_word = "击杀成功（全额奖励）" if killed else "未击杀（奖励减半）"
+        now = datetime.now()
 
-    top20_ids = set()
-    for idx, r in enumerate(records[:20], start=1):
-        top20_ids.add(r.user_id)
-        ratio = BOSS_REWARD_RATIO.get(idx, 0)
-        if ratio <= 0:
-            continue
-        gold = int(first_reward * ratio * multiplier)
-        db.session.add(Mail(
-            user_id=r.user_id,
-            title=f"第 {week_num} 周 Boss 战报",
-            content=f"本周 Boss 战况：{battle_word}。\n"
-                    f"全服第一名：{top_name}（{top_damage} 伤害）。\n"
-                    f"你排名第 {idx} 名，获得 {gold} 金币。",
-            gold=gold,
-            materials=0,
-        ))
+        top20_ids = set()
+        for idx, r in enumerate(records[:20], start=1):
+            top20_ids.add(r.user_id)
+            ratio = BOSS_REWARD_RATIO.get(idx, 0)
+            if ratio <= 0:
+                continue
+            gold = int(first_reward * ratio * multiplier)
+            db.session.add(Mail(
+                user_id=r.user_id,
+                title=f"第 {week_num} 周 Boss 战报",
+                content=f"本周 Boss 战况：{battle_word}。\n"
+                        f"全服第一名：{top_name}（{top_damage} 伤害）。\n"
+                        f"你排名第 {idx} 名，获得 {gold} 金币。",
+                gold=gold,
+                materials=0,
+                is_read=False,
+                is_claimed=False,
+                created_at=now,
+            ))
 
-    for r in records[20:]:
-        db.session.add(Mail(
-            user_id=r.user_id,
-            title=f"第 {week_num} 周 Boss 战报",
-            content=f"本周 Boss 战况：{battle_word}。\n"
-                    f"全服第一名：{top_name}（{top_damage} 伤害）。\n"
-                    f"你的伤害：{r.total_damage}，未进入前 20 名，无额外奖励。",
-            gold=0,
-            materials=0,
-        ))
+        for r in records[20:]:
+            db.session.add(Mail(
+                user_id=r.user_id,
+                title=f"第 {week_num} 周 Boss 战报",
+                content=f"本周 Boss 战况：{battle_word}。\n"
+                        f"全服第一名：{top_name}（{top_damage} 伤害）。\n"
+                        f"你的伤害：{r.total_damage}，未进入前 20 名，无额外奖励。",
+                gold=0,
+                materials=0,
+                is_read=False,
+                is_claimed=False,
+                created_at=now,
+            ))
 
-    participant_ids = {r.user_id for r in records}
-    all_users = User.query.all()
-    for u in all_users:
-        if u.username.startswith('ai_'):
-            continue
-        if u.id in participant_ids:
-            continue
-        db.session.add(Mail(
-            user_id=u.id,
-            title=f"第 {week_num} 周 Boss 战报",
-            content=f"本周 Boss 战况：{battle_word}。\n"
-                    f"全服第一名：{top_name}（{top_damage} 伤害）。\n"
-                    f"你本周未参与 Boss 战。",
-            gold=0,
-            materials=0,
-        ))
+        participant_ids = {r.user_id for r in records}
+        all_users = User.query.all()
+        for u in all_users:
+            if u.username.startswith('ai_'):
+                continue
+            if u.id in participant_ids:
+                continue
+            db.session.add(Mail(
+                user_id=u.id,
+                title=f"第 {week_num} 周 Boss 战报",
+                content=f"本周 Boss 战况：{battle_word}。\n"
+                        f"全服第一名：{top_name}（{top_damage} 伤害）。\n"
+                        f"你本周未参与 Boss 战。",
+                gold=0,
+                materials=0,
+                is_read=False,
+                is_claimed=False,
+                created_at=now,
+            ))
 
-    db.session.commit()
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"⚠️ payout_for_week failed: {e}", flush=True)
 
 def get_today_battle_count(user_id):
     now = datetime.now()
