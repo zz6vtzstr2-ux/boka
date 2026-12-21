@@ -242,78 +242,278 @@ def boss_hp(week_num):
 
 # ========== 羁绊计算 ==========
 def calc_relation_bonus(deck_names):
+    """每张卡取它参与的所有关系组中最高加成。"""
     result = {}
-    best = 0.0
-    best_names = []
-    for bond in RELATION_BONDS:
-        for group in bond["groups"]:
-            if all(n in deck_names for n in group):
-                bonus_rule = bond["bonus"]
-                if isinstance(bonus_rule, dict):
-                    cnt = len(group)
-                    bonus = bonus_rule.get(cnt, bonus_rule.get(max(bonus_rule.keys()), 0))
-                else:
-                    bonus = bonus_rule
-                if bonus > best:
-                    best = bonus
-                    best_names = list(group)
-    if best > 0:
-        for n in best_names:
-            result[n] = best
+    for name in deck_names:
+        candidates = []
+        for bond in RELATION_BONDS:
+            for group in bond["groups"]:
+                if name in group and all(n in deck_names for n in group):
+                    bonus_rule = bond["bonus"]
+                    if isinstance(bonus_rule, dict):
+                        cnt = len(group)
+                        bonus = bonus_rule.get(cnt, bonus_rule.get(max(bonus_rule.keys()), 0))
+                    else:
+                        bonus = bonus_rule
+                    candidates.append(bonus)
+        if candidates:
+            result[name] = max(candidates)
     return result
+
 
 def calc_region_bonus(deck_names):
     result = {}
-    best = 0.0
-    best_names = []
-    for region in REGION_BONDS:
-        members_in_deck = [n for n in region["members"] if n in deck_names]
-        cnt = len(members_in_deck)
-        if cnt < 2:
-            continue
-        bonus = REGION_BONUS_BY_COUNT.get(min(cnt, 5), 0)
-        if bonus > best:
-            best = bonus
-            best_names = members_in_deck
-    if best > 0:
-        for n in best_names:
-            result[n] = best
+    for name in deck_names:
+        candidates = []
+        for region in REGION_BONDS:
+            if name not in region["members"]:
+                continue
+            members_in = [n for n in region["members"] if n in deck_names]
+            if len(members_in) < 2:
+                continue
+            bonus = REGION_BONUS_BY_COUNT.get(min(len(members_in), 5), 0)
+            candidates.append(bonus)
+        if candidates:
+            result[name] = max(candidates)
     return result
+
 
 def calc_position_bonus(deck_names):
     result = {}
-    best = 0.0
-    best_names = []
-    for position in POSITION_BONDS:
-        members_in_deck = [n for n in position["members"] if n in deck_names]
-        cnt = len(members_in_deck)
-        if cnt < 2:
-            continue
-        tier = position.get("tier", "normal")
-        bonus_table = POSITION_BONUS.get(tier, POSITION_BONUS["normal"])
-        bonus = bonus_table.get(min(cnt, 5), 0)
-        if bonus > best:
-            best = bonus
-            best_names = members_in_deck
-    if best > 0:
-        for n in best_names:
-            result[n] = best
+    for name in deck_names:
+        candidates = []
+        for position in POSITION_BONDS:
+            if name not in position["members"]:
+                continue
+            members_in = [n for n in position["members"] if n in deck_names]
+            if len(members_in) < 2:
+                continue
+            tier = position.get("tier", "normal")
+            bonus_table = POSITION_BONUS.get(tier, POSITION_BONUS["normal"])
+            bonus = bonus_table.get(min(len(members_in), 5), 0)
+            candidates.append(bonus)
+        if candidates:
+            result[name] = max(candidates)
     return result
+
 
 def calc_enemy_bonus(deck_names):
     result = {}
-    worst = 0.0
-    worst_names = []
-    for bond in ENEMY_BONDS:
-        for group in bond["groups"]:
-            if all(n in deck_names for n in group):
-                if bond["penalty"] > worst:
-                    worst = bond["penalty"]
-                    worst_names = list(group)
-    if worst > 0:
-        for n in worst_names:
-            result[n] = worst
+    for name in deck_names:
+        candidates = []
+        for bond in ENEMY_BONDS:
+            for group in bond["groups"]:
+                if name in group and all(n in deck_names for n in group):
+                    candidates.append(bond["penalty"])
+        if candidates:
+            result[name] = max(candidates)
     return result
+
+
+def calc_bonds_per_card(deck_names):
+    """每张卡每类的最优加成 + 生效组（同值可能有多个）。内部用。"""
+    deck_set = set(deck_names)
+    result = {n: {} for n in deck_names}
+
+    for name in deck_names:
+        # 关系类
+        candidates = []
+        for bond in RELATION_BONDS:
+            for group in bond["groups"]:
+                if name in group and all(n in deck_set for n in group):
+                    bonus_rule = bond["bonus"]
+                    if isinstance(bonus_rule, dict):
+                        cnt = len(group)
+                        bonus = bonus_rule.get(cnt, bonus_rule.get(max(bonus_rule.keys()), 0))
+                    else:
+                        bonus = bonus_rule
+                    candidates.append({"name": bond["name"], "members": list(group), "value": bonus})
+        if candidates:
+            best = max(c["value"] for c in candidates)
+            top = [c for c in candidates if abs(c["value"] - best) < 1e-9]
+            result[name]["relation"] = {"bonus": best, "groups": top}
+
+        # 地域类
+        candidates = []
+        for region in REGION_BONDS:
+            if name not in region["members"]:
+                continue
+            members_in = [n for n in region["members"] if n in deck_set]
+            if len(members_in) < 2:
+                continue
+            bonus = REGION_BONUS_BY_COUNT.get(min(len(members_in), 5), 0)
+            candidates.append({"name": region["name"], "members": members_in, "value": bonus})
+        if candidates:
+            best = max(c["value"] for c in candidates)
+            top = [c for c in candidates if abs(c["value"] - best) < 1e-9]
+            result[name]["region"] = {"bonus": best, "groups": top}
+
+        # 职位类
+        candidates = []
+        for position in POSITION_BONDS:
+            if name not in position["members"]:
+                continue
+            members_in = [n for n in position["members"] if n in deck_set]
+            if len(members_in) < 2:
+                continue
+            tier = position.get("tier", "normal")
+            bonus_table = POSITION_BONUS.get(tier, POSITION_BONUS["normal"])
+            bonus = bonus_table.get(min(len(members_in), 5), 0)
+            candidates.append({"name": position["name"], "members": members_in, "value": bonus})
+        if candidates:
+            best = max(c["value"] for c in candidates)
+            top = [c for c in candidates if abs(c["value"] - best) < 1e-9]
+            result[name]["position"] = {"bonus": best, "groups": top}
+
+        # 仇敌类
+        candidates = []
+        for bond in ENEMY_BONDS:
+            for group in bond["groups"]:
+                if name in group and all(n in deck_set for n in group):
+                    candidates.append({"name": bond["name"], "members": list(group), "value": bond["penalty"]})
+        if candidates:
+            worst = max(c["value"] for c in candidates)
+            worst_list = [c for c in candidates if abs(c["value"] - worst) < 1e-9]
+            result[name]["enemy"] = {"bonus": worst, "groups": worst_list}
+
+    return result
+
+
+def _bonds_support_count(group, bond_type, per_card):
+    """该组里有多少人把该组当自己该类生效。"""
+    gset = set(group["members"])
+    cnt = 0
+    for member in group["members"]:
+        m_best = per_card.get(member, {}).get(bond_type)
+        if not m_best:
+            continue
+        for mg in m_best["groups"]:
+            if mg["name"] == group["name"] and set(mg["members"]) == gset:
+                cnt += 1
+                break
+    return cnt
+
+
+def calc_bonds_display(deck_names):
+    """
+    每张卡的展示词条列表。
+    每条：{"type", "name", "members", "value", "status"}
+    status:
+      - "normal"：该卡该类生效组
+      - "disabled"：该卡未生效，但该组里正好 1 人生效
+    """
+    deck_set = set(deck_names)
+    per_card = calc_bonds_per_card(deck_names)
+    result = {n: [] for n in deck_names}
+
+    def find_sub(name, bond_type, best):
+        subs = []
+        if bond_type == "relation":
+            for bond in RELATION_BONDS:
+                for group in bond["groups"]:
+                    if name in group and all(n in deck_set for n in group):
+                        bonus_rule = bond["bonus"]
+                        if isinstance(bonus_rule, dict):
+                            cnt = len(group)
+                            bonus = bonus_rule.get(cnt, bonus_rule.get(max(bonus_rule.keys()), 0))
+                        else:
+                            bonus = bonus_rule
+                        if bonus < best - 1e-9:
+                            subs.append({"name": bond["name"], "members": list(group), "value": bonus})
+        elif bond_type == "region":
+            for region in REGION_BONDS:
+                if name not in region["members"]:
+                    continue
+                members_in = [n for n in region["members"] if n in deck_set]
+                if len(members_in) < 2:
+                    continue
+                bonus = REGION_BONUS_BY_COUNT.get(min(len(members_in), 5), 0)
+                if bonus < best - 1e-9:
+                    subs.append({"name": region["name"], "members": members_in, "value": bonus})
+        elif bond_type == "position":
+            for position in POSITION_BONDS:
+                if name not in position["members"]:
+                    continue
+                members_in = [n for n in position["members"] if n in deck_set]
+                if len(members_in) < 2:
+                    continue
+                tier = position.get("tier", "normal")
+                bonus_table = POSITION_BONUS.get(tier, POSITION_BONUS["normal"])
+                bonus = bonus_table.get(min(len(members_in), 5), 0)
+                if bonus < best - 1e-9:
+                    subs.append({"name": position["name"], "members": members_in, "value": bonus})
+        elif bond_type == "enemy":
+            for bond in ENEMY_BONDS:
+                for group in bond["groups"]:
+                    if name in group and all(n in deck_set for n in group):
+                        if bond["penalty"] < best - 1e-9:
+                            subs.append({"name": bond["name"], "members": list(group), "value": bond["penalty"]})
+        return subs
+
+    for name in deck_names:
+        for bond_type in ["relation", "region", "position", "enemy"]:
+            best_info = per_card.get(name, {}).get(bond_type)
+            if not best_info:
+                continue
+            best = best_info["bonus"]
+            for g in best_info["groups"]:
+                result[name].append({
+                    "type": bond_type, "name": g["name"],
+                    "members": g["members"], "value": best,
+                    "status": "normal",
+                })
+            for g in find_sub(name, bond_type, best):
+                if _bonds_support_count(g, bond_type, per_card) == 1:
+                    result[name].append({
+                        "type": bond_type, "name": g["name"],
+                        "members": g["members"], "value": g["value"],
+                        "status": "disabled",
+                    })
+    return result
+
+
+def calc_damage_detail(deck, weak_attr, fatigue_data):
+    """每卡伤害明细，用于 hover 展示。"""
+    bond_map = calc_bond_bonus_for_deck(deck)
+    per_card = calc_bonds_per_card([c["name"] for c in deck])
+    attrs = ["lead", "might", "intel", "politics", "charm"]
+    other_attrs = [a for a in attrs if a != weak_attr]
+
+    details = []
+    total = 0
+    for card in deck:
+        times = fatigue_data.get(str(card["id"]), 0)
+        main_val = real_attr(card[weak_attr], times)
+        other_sum = sum(real_attr(card[a], times) for a in other_attrs)
+        base_damage = int(main_val * 3.0 + other_sum * 1.0)
+
+        bonus, penalty = bond_map.get(card["name"], (0.0, 0.0))
+        multiplier = max(0.0, 1.0 + bonus - penalty)
+        final_damage = int(base_damage * multiplier)
+        total += final_damage
+
+        pc = per_card.get(card["name"], {})
+        rel_b = pc.get("relation", {}).get("bonus", 0)
+        reg_b = pc.get("region", {}).get("bonus", 0)
+        pos_b = pc.get("position", {}).get("bonus", 0)
+        ene_p = pc.get("enemy", {}).get("bonus", 0)
+
+        details.append({
+            "id": card["id"], "name": card["name"],
+            "nick": card.get("nick", ""),
+            "fatigue_times": times,
+            "main_fatigued": main_val,
+            "other_fatigued": other_sum,
+            "base_damage": base_damage,
+            "rel_bonus": round(rel_b * 100),
+            "reg_bonus": round(reg_b * 100),
+            "pos_bonus": round(pos_b * 100),
+            "ene_penalty": round(ene_p * 100),
+            "multiplier_pct": round(multiplier * 100),
+            "final_damage": final_damage,
+        })
+
+    return {"total": total, "cards": details}
 
 def calc_bond_bonus_for_deck(deck):
     deck_names = [c["name"] for c in deck]
