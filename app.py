@@ -234,6 +234,11 @@ def ensure_world_boss():
         return wb
     if wb.week_num != current_week:
         payout_for_week(wb.week_num, wb.current_hp > 0)
+        # 清理上周未完成的 Battle
+        BossBattle.query.filter(
+            BossBattle.week_num < current_week,
+            BossBattle.finished == False,
+        ).delete(synchronize_session=False)
         random.seed(current_week * 31)
         boss = random.choice(BOSS_LIST)
         max_hp = int((30 + (current_week - 1) * 1.2) * 10000)
@@ -263,14 +268,64 @@ def payout_for_week(week_num, killed):
     records.sort(key=lambda r: r.total_damage, reverse=True)
     first_reward = BOSS_FIRST_REWARD_BASE + (week_num - 1) * BOSS_FIRST_REWARD_STEP
     multiplier = 1.0 if killed else 0.5
+
+    top_user = None
+    top_damage = 0
+    for r in records:
+        u = db.session.get(User, r.user_id)
+        if u and not u.username.startswith('ai_'):
+            top_user = u
+            top_damage = r.total_damage
+            break
+    top_name = (top_user.nickname or top_user.username) if top_user else "无"
+
+    battle_word = "击杀成功（全额奖励）" if killed else "未击杀（奖励减半）"
+
+    top20_ids = set()
     for idx, r in enumerate(records[:20], start=1):
+        top20_ids.add(r.user_id)
         ratio = BOSS_REWARD_RATIO.get(idx, 0)
         if ratio <= 0:
             continue
         gold = int(first_reward * ratio * multiplier)
-        user = User.query.get(r.user_id)
-        if user:
-            user.gold += gold
+        db.session.add(Mail(
+            user_id=r.user_id,
+            title=f"第 {week_num} 周 Boss 战报",
+            content=f"本周 Boss 战况：{battle_word}。\n"
+                    f"全服第一名：{top_name}（{top_damage} 伤害）。\n"
+                    f"你排名第 {idx} 名，获得 {gold} 金币。",
+            gold=gold,
+            materials=0,
+        ))
+
+    for r in records[20:]:
+        db.session.add(Mail(
+            user_id=r.user_id,
+            title=f"第 {week_num} 周 Boss 战报",
+            content=f"本周 Boss 战况：{battle_word}。\n"
+                    f"全服第一名：{top_name}（{top_damage} 伤害）。\n"
+                    f"你的伤害：{r.total_damage}，未进入前 20 名，无额外奖励。",
+            gold=0,
+            materials=0,
+        ))
+
+    participant_ids = {r.user_id for r in records}
+    all_users = User.query.all()
+    for u in all_users:
+        if u.username.startswith('ai_'):
+            continue
+        if u.id in participant_ids:
+            continue
+        db.session.add(Mail(
+            user_id=u.id,
+            title=f"第 {week_num} 周 Boss 战报",
+            content=f"本周 Boss 战况：{battle_word}。\n"
+                    f"全服第一名：{top_name}（{top_damage} 伤害）。\n"
+                    f"你本周未参与 Boss 战。",
+            gold=0,
+            materials=0,
+        ))
+
     db.session.commit()
 
 def get_today_battle_count(user_id):
@@ -4039,38 +4094,57 @@ def world_boss_finish():
     now = datetime.now()
     if now < b.ends_at:
         return jsonify({"error": "还没到时间"}), 400
+
+    dmg = b.damage
+    battle_week = b.week_num
     wb = ensure_world_boss()
+
+    if battle_week != wb.week_num:
+        current_user.boss_total_games = (current_user.boss_total_games or 0) + 1
+        current_user.boss_total_damage = (current_user.boss_total_damage or 0) + dmg
+        if dmg > (current_user.boss_max_damage or 0):
+            current_user.boss_max_damage = dmg
+        db.session.add(BossFightRecord(
+            user_id=current_user.id, week_num=battle_week,
+            damage=dmg, fought_at=now,
+        ))
+        cur_hp = wb.current_hp
+        max_hp = wb.max_hp
+        db.session.delete(b)
+        db.session.commit()
+        return jsonify({"success": True, "damage": dmg, "expired": True,
+                        "hp_current": cur_hp, "hp_max": max_hp,
+                        "killed": cur_hp <= 0})
+
     if wb.current_hp > 0:
-        wb.current_hp = max(0, wb.current_hp - b.damage)
+        wb.current_hp = max(0, wb.current_hp - dmg)
         if wb.current_hp == 0 and wb.killed_at is None:
             wb.killed_at = datetime.now()
+
     record = BossDamage.query.filter_by(user_id=current_user.id, week_num=wb.week_num).first()
     if not record:
         record = BossDamage(user_id=current_user.id, week_num=wb.week_num, total_damage=0)
         db.session.add(record)
-    record.total_damage += b.damage
+    record.total_damage += dmg
     record.last_hit_at = now
 
-    # ★ 预计算：存入 User 表，方便资料页极速查询
     current_user.boss_total_games = (current_user.boss_total_games or 0) + 1
-    current_user.boss_total_damage = (current_user.boss_total_damage or 0) + b.damage
-    if b.damage > (current_user.boss_max_damage or 0):
-        current_user.boss_max_damage = b.damage
-    
-    # ★ 核心：存入历史明细表
-    history_rec = BossFightRecord(
-        user_id=current_user.id,
-        week_num=wb.week_num,
-        damage=b.damage,
-        fought_at=now
-    )
-    db.session.add(history_rec)
+    current_user.boss_total_damage = (current_user.boss_total_damage or 0) + dmg
+    if dmg > (current_user.boss_max_damage or 0):
+        current_user.boss_max_damage = dmg
 
+    db.session.add(BossFightRecord(
+        user_id=current_user.id, week_num=wb.week_num,
+        damage=dmg, fought_at=now,
+    ))
+
+    cur_hp = wb.current_hp
+    max_hp = wb.max_hp
     db.session.delete(b)
     db.session.commit()
-    return jsonify({"success": True, "damage": b.damage,
-                    "hp_current": wb.current_hp, "hp_max": wb.max_hp,
-                    "killed": wb.current_hp <= 0})
+    return jsonify({"success": True, "damage": dmg,
+                    "hp_current": cur_hp, "hp_max": max_hp,
+                    "killed": cur_hp <= 0})
 
 # ========== 数据页 ==========
 @app.route('/data')
@@ -4236,26 +4310,25 @@ def mail_claim(mid):
         return jsonify({"error": "邮件不存在"}), 404
     if m.is_claimed:
         return jsonify({"error": "已领取"}), 400
-        
-    # ★ 核心修复：必须把建材也判断进去
-    if m.gold <= 0 and (m.materials is None or m.materials <= 0):
+
+    gold = m.gold or 0
+    materials = m.materials or 0
+    if gold <= 0 and materials <= 0:
         return jsonify({"error": "该邮件无奖励"}), 400
-        
-    current_user.gold += m.gold
-    # ★ 核心修复：把建材加给用户
-    current_user.materials = (current_user.materials or 0) + (m.materials or 0)
-    
+
+    current_user.gold = (current_user.gold or 0) + gold
+    current_user.materials = (current_user.materials or 0) + materials
     m.is_claimed = True
     m.is_read = True
     m.claimed_at = datetime.now()
     db.session.commit()
-    
+
     return jsonify({
-        "success": True, 
-        "gold": m.gold, 
-        "materials": m.materials or 0, 
+        "success": True,
+        "gold": gold,
+        "materials": materials,
         "total_gold": current_user.gold,
-        "total_materials": current_user.materials
+        "total_materials": current_user.materials,
     })
 
 # ========== 我的资料 ==========
@@ -4372,25 +4445,18 @@ def change_password():
     new = request.form.get('new_password', '')
     confirm = request.form.get('confirm_password', '')
     trophies = current_user.get_champion_months()
+    stats = get_profile_stats(current_user)
+
     if not current_user.check_password(old):
-        return render_template('profile.html', error='当前密码错误', trophies=trophies,
-                               boka_best=current_user.boka_best_score,
-                               boka_best_time=current_user.boka_best_time,
-                               boss_best=current_user.boss_best_damage,
-                               boss_best_time=current_user.boss_best_time)
+        return render_template('profile.html', error='当前密码错误',
+                               trophies=trophies, **stats)
     if new != confirm:
-        return render_template('profile.html', error='两次密码不一致', trophies=trophies,
-                               boka_best=current_user.boka_best_score,
-                               boka_best_time=current_user.boka_best_time,
-                               boss_best=current_user.boss_best_damage,
-                               boss_best_time=current_user.boss_best_time)
+        return render_template('profile.html', error='两次密码不一致',
+                               trophies=trophies, **stats)
     current_user.set_password(new)
     db.session.commit()
-    return render_template('profile.html', error='密码修改成功', trophies=trophies,
-                           boka_best=current_user.boka_best_score,
-                           boka_best_time=current_user.boka_best_time,
-                           boss_best=current_user.boss_best_damage,
-                           boss_best_time=current_user.boss_best_time)
+    return render_template('profile.html', error='密码修改成功',
+                           trophies=trophies, **stats)
 
 @app.route('/upload_avatar', methods=['POST'])
 @login_required
@@ -4398,8 +4464,20 @@ def upload_avatar():
     file = request.files.get('avatar')
     if not file:
         return redirect(url_for('profile'))
-    filename = f"{current_user.username}.jpg"
-    path = os.path.join(app.static_folder, 'avatars', filename)
+    fname = file.filename or ''
+    if '.' not in fname:
+        return redirect(url_for('profile'))
+    ext = fname.rsplit('.', 1)[1].lower()
+    if ext not in ('png', 'jpg', 'jpeg'):
+        return redirect(url_for('profile'))
+    file.seek(0, 2)
+    size = file.tell()
+    file.seek(0)
+    if size > 2 * 1024 * 1024:
+        return redirect(url_for('profile'))
+    avatars_dir = os.path.join(app.static_folder, 'avatars')
+    os.makedirs(avatars_dir, exist_ok=True)
+    path = os.path.join(avatars_dir, f"{current_user.username}.jpg")
     file.save(path)
     current_user.last_avatar_change = datetime.now()
     db.session.commit()
@@ -4512,13 +4590,23 @@ with app.app_context():
         'ALTER TABLE "user" ADD COLUMN IF NOT EXISTS secondary_deputies TEXT DEFAULT \'{}\'',
         'ALTER TABLE "mail" ADD COLUMN IF NOT EXISTS materials INTEGER DEFAULT 0',
     ]
-    try:
-        with db.engine.begin() as conn:
-            for sql in migration_sql:
-                conn.execute(text(sql))
-        print("✅ DB migration done")
-    except Exception as e:
-        print("⚠️ DB migration error:", e)
+    if database_url.startswith('sqlite'):
+        print("ℹ️ SQLite detected, skipping ALTER migration (db.create_all handles new columns)")
+    else:
+        ok_count = 0
+        skip_count = 0
+        for sql in migration_sql:
+            try:
+                with db.engine.begin() as conn:
+                    conn.execute(text(sql))
+                ok_count += 1
+            except Exception as e:
+                msg = str(e).lower()
+                if "already exists" in msg or "duplicate" in msg:
+                    skip_count += 1
+                else:
+                    print(f"⚠️ migration failed: {sql[:80]} → {e}")
+        print(f"✅ DB migration done: {ok_count} ok, {skip_count} skipped")
 
     try:
         empty_decks = BossDeck.query.all()
