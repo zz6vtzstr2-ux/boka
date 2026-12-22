@@ -66,6 +66,7 @@
     }
     .deck-name-row input {
       flex: 1;
+      max-width: 500px;
       padding: 10px 14px;
       border-radius: 10px;
       border: 1px solid #d8d0bc;
@@ -198,7 +199,7 @@
     .attr-bar .bar-wrap {
       flex: 1;
       width: 10px;
-      background: #f5f0e0;
+      background: transparent;
       border-radius: 3px;
       display: flex;
       flex-direction: column;
@@ -219,6 +220,12 @@
       text-align: center;
       margin-top: 6px;
       color: #4a4a4a;
+      line-height: 1.5;
+    }
+    .card-item .stars {
+      font-size: 14px;
+      letter-spacing: 2px;
+      margin-bottom: 2px;
     }
 
     .bottom-bar {
@@ -371,7 +378,9 @@
         wrapper.className = 'card-wrap';
         const div = document.createElement('div');
         div.className = 'card-item' + (isSelected ? ' selected' : '');
+        div.style.borderColor = c.quality_color || '#f0e0a0';
         const maxAttr = maxAttrVal;
+        const stars = '★'.repeat(c.star || 1);
         div.innerHTML = `
           <div class="card-pair">
             <div class="face">
@@ -409,7 +418,10 @@
               </div>
             </div>
           </div>
-          <div class="name">${c.nick}·${c.name}</div>
+          <div class="name">
+            <div class="stars" style="color:${c.quality_color || '#f0e0a0'};">${stars}</div>
+            ${c.nick}·${c.name}
+          </div>
         `;
         div.onclick = () => {
           const idx = selectedCards.findIndex(x => x.id === c.id);
@@ -426,7 +438,7 @@
         if (isSelected) {
           const mark = document.createElement('div');
           mark.className = 'order-mark';
-          mark.textContent = `出战中 · 第${order + 1}位`;
+          mark.textContent = '已选';
           wrapper.appendChild(mark);
         }
         grid.appendChild(wrapper);
