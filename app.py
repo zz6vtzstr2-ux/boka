@@ -3935,21 +3935,26 @@ def world_boss():
                       "damage": r.total_damage, "is_me": r.user_id == current_user.id})
     today_count = get_today_battle_count(current_user.id)
     remaining = max(0, BOSS_DAILY_LIMIT - today_count)
-    active_battle = get_active_battle(current_user.id)
-    active_battle_data = None
-    if active_battle:
-        card_ids = json_loads_safe(active_battle.card_ids)
+    active_battles = BossBattle.query.filter_by(
+        user_id=current_user.id, finished=False
+    ).order_by(BossBattle.started_at).all()
+    active_battles_data = []
+    active_card_ids = set()
+    for ab in active_battles:
+        card_ids = json_loads_safe(ab.card_ids)
         cards = [enrich_card(CARD_BY_ID.get(cid)) for cid in card_ids if CARD_BY_ID.get(cid)]
         cards = [c for c in cards if c]
         now = datetime.now()
-        total_secs = int((active_battle.ends_at - active_battle.started_at).total_seconds())
-        passed = int((now - active_battle.started_at).total_seconds())
+        total_secs = int((ab.ends_at - ab.started_at).total_seconds())
+        passed = int((now - ab.started_at).total_seconds())
         progress = min(100, max(0, int(passed / total_secs * 100))) if total_secs else 100
-        is_finished = now >= active_battle.ends_at
-        active_battle_data = {"id": active_battle.id, "cards": cards, "progress": progress,
-                              "is_finished": is_finished, "damage": active_battle.damage,
-                              "started_at": active_battle.started_at.strftime("%H:%M"),
-                              "ends_at": active_battle.ends_at.strftime("%H:%M")}
+        is_finished = now >= ab.ends_at
+        active_battles_data.append({"id": ab.id, "cards": cards, "progress": progress,
+                                    "is_finished": is_finished, "damage": ab.damage,
+                                    "started_at": ab.started_at.strftime("%H:%M"),
+                                    "ends_at": ab.ends_at.strftime("%H:%M")})
+        for cid in card_ids:
+            active_card_ids.add(int(cid))
     next_week = get_next_week_start()
     retreat_str = f"{next_week.month}月{next_week.day}日6时撤退"
     return render_template('world_boss.html',
@@ -3961,7 +3966,8 @@ def world_boss():
                            cards=owned, fatigue=fatigue, decks=my_decks,
                            my_total_damage=my_total_damage, ranks=ranks,
                            today_count=today_count, remaining=remaining,
-                           active_battle=active_battle_data,
+                           active_battles=active_battles_data,
+                           active_card_ids=list(active_card_ids),
                            boss_display_level=get_boss_display_level(),
                            max_attr_val=get_owned_max_attr(current_user))
 
@@ -4088,13 +4094,31 @@ def world_boss_attack():
     d = BossDeck.query.filter_by(id=deck_id, user_id=current_user.id).first()
     if not d:
         return jsonify({"error": "卡组不存在"}), 404
-    active = get_active_battle(current_user.id)
-    if active:
-        return jsonify({"error": "已有队伍出战中"}), 400
     today_count = get_today_battle_count(current_user.id)
     if today_count >= BOSS_DAILY_LIMIT:
         return jsonify({"error": "今日出战次数已用完"}), 400
     card_ids = json_loads_safe(d.card_ids)
+    if not card_ids:
+        return jsonify({"error": "卡组为空"}), 400
+
+    # 检测英雄冲突：跟现有所有未完成 Battle 里的卡比对
+    active_battles = BossBattle.query.filter_by(
+        user_id=current_user.id, finished=False
+    ).all()
+    active_card_ids = set()
+    for ab in active_battles:
+        for cid in json_loads_safe(ab.card_ids):
+            active_card_ids.add(int(cid))
+
+    conflicts = []
+    for cid in card_ids:
+        if int(cid) in active_card_ids:
+            card = CARD_BY_ID.get(cid)
+            if card:
+                conflicts.append(card["name"])
+    if conflicts:
+        return jsonify({"error": f"英雄正在出战中：{'、'.join(conflicts)}"}), 400
+
     coll = ensure_collection_migrated(current_user)
     cards = []
     for cid in card_ids:
