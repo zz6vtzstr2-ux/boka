@@ -3968,7 +3968,13 @@ def world_boss():
 @app.route('/world_boss/picker')
 @login_required
 def world_boss_picker():
-    deck_id = request.args.get('deck_id')
+    deck_id_raw = request.args.get('deck_id')
+    deck_id = None
+    if deck_id_raw:
+        try:
+            deck_id = int(deck_id_raw)
+        except (ValueError, TypeError):
+            deck_id = None
     coll = ensure_collection_migrated(current_user)
     owned_ids = set(int(cid) for cid in coll.keys() if coll[cid].get("count", 0) > 0)
     owned = []
@@ -3980,6 +3986,10 @@ def world_boss_picker():
             bonus = lv - 1
             for attr in ("lead", "might", "intel", "politics", "charm"):
                 c2[attr] = c2[attr] + bonus
+            c2["level"] = lv
+            quality, star = level_to_quality_star(lv)
+            c2["quality_color"] = QUALITY_COLORS[quality]
+            c2["star"] = star
             owned.append(c2)
     selected_ids = []
     deck_name = ""
@@ -3998,7 +4008,15 @@ def world_boss_deck_new():
     count = BossDeck.query.filter_by(user_id=current_user.id).count()
     if count >= 20:
         return jsonify({"error": "最多 20 个卡组"}), 400
-    return jsonify({"success": True, "name": f"卡组{count + 1}"})
+    d = BossDeck(
+        user_id=current_user.id,
+        name=f"卡组{count + 1}",
+        card_ids=json_dumps_safe([]),
+        created_at=datetime.now(),
+    )
+    db.session.add(d)
+    db.session.commit()
+    return jsonify({"success": True, "deck_id": d.id, "name": d.name})
 
 @app.route('/world_boss/deck/save', methods=['POST'])
 @login_required
@@ -4006,23 +4024,32 @@ def world_boss_deck_save():
     deck_id = request.json.get('deck_id')
     card_ids = request.json.get('card_ids', [])
     name = request.json.get('name', '').strip()
-    if not isinstance(card_ids, list) or len(card_ids) < 1 or len(card_ids) > 5:
-        return jsonify({"error": "卡组需 1~5 张卡"}), 400
+    if not isinstance(card_ids, list) or len(card_ids) > 5:
+        return jsonify({"error": "卡组最多 5 张卡"}), 400
     coll = ensure_collection_migrated(current_user)
     for cid in card_ids:
         entry = coll.get(str(cid))
         if not entry or entry["count"] <= 0:
             return jsonify({"error": "拥有卡不足"}), 400
+
+    d = None
     if deck_id:
-        d = BossDeck.query.filter_by(id=deck_id, user_id=current_user.id).first()
-        if not d:
-            return jsonify({"error": "卡组不存在"}), 404
-    else:
+        try:
+            deck_id_int = int(deck_id)
+        except (ValueError, TypeError):
+            deck_id_int = None
+        if deck_id_int:
+            d = BossDeck.query.filter_by(id=deck_id_int, user_id=current_user.id).first()
+            if not d:
+                return jsonify({"error": "卡组不存在"}), 404
+
+    if d is None:
         count = BossDeck.query.filter_by(user_id=current_user.id).count()
         if count >= 20:
             return jsonify({"error": "最多 20 个卡组"}), 400
         d = BossDeck(user_id=current_user.id, created_at=datetime.now())
         db.session.add(d)
+
     d.card_ids = json_dumps_safe(card_ids)
     if name:
         d.name = name[:50]
