@@ -378,7 +378,39 @@ def calc_bonds_per_card(deck_names):
 
     return result
 
-
+def _all_hit_groups_for_name(bond_name, bond_type, deck_set):
+    """返回指定 name 的所有命中组（所有成员都在卡组里）。"""
+    groups = []
+    if bond_type == "relation":
+        for bond in RELATION_BONDS:
+            if bond["name"] != bond_name:
+                continue
+            for group in bond["groups"]:
+                if all(n in deck_set for n in group):
+                    groups.append({"name": bond["name"], "members": list(group)})
+    elif bond_type == "region":
+        for region in REGION_BONDS:
+            if region["name"] != bond_name:
+                continue
+            members_in = [n for n in region["members"] if n in deck_set]
+            if len(members_in) >= 2:
+                groups.append({"name": region["name"], "members": members_in})
+    elif bond_type == "position":
+        for position in POSITION_BONDS:
+            if position["name"] != bond_name:
+                continue
+            members_in = [n for n in position["members"] if n in deck_set]
+            if len(members_in) >= 2:
+                groups.append({"name": position["name"], "members": members_in})
+    elif bond_type == "enemy":
+        for bond in ENEMY_BONDS:
+            if bond["name"] != bond_name:
+                continue
+            for group in bond["groups"]:
+                if all(n in deck_set for n in group):
+                    groups.append({"name": bond["name"], "members": list(group)})
+    return groups
+    
 def _bonds_support_count(group, bond_type, per_card):
     """该组里有多少人把该组当自己该类生效。"""
     gset = set(group["members"])
@@ -393,14 +425,14 @@ def _bonds_support_count(group, bond_type, per_card):
                 break
     return cnt
 
-
 def calc_bonds_display(deck_names):
     """
     每张卡的展示词条列表。
-    每条：{"type", "name", "members", "value", "status"}
-    status:
-      - "normal"：该卡该类生效组
-      - "disabled"：该卡未生效，但该组里正好 1 人生效
+    规则：
+      - 每卡每类选 1 个 normal（同值多个 name 时：总覆盖人数多优先，相同按数据顺序）
+      - 其他同值 name → disabled
+      - 低值 name → 若该组里只有 1 人把它当 normal，则 disabled
+      - 同 name 的多个组，合并成员
     """
     deck_set = set(deck_names)
     per_card = calc_bonds_per_card(deck_names)
@@ -456,12 +488,49 @@ def calc_bonds_display(deck_names):
             if not best_info:
                 continue
             best = best_info["bonus"]
-            for g in best_info["groups"]:
+            top_groups = best_info["groups"]
+
+            # 按 name 分组
+            by_name = {}
+            for g in top_groups:
+                by_name.setdefault(g["name"], []).append(g)
+
+            # 计算每个 name 的总覆盖（所有命中组的成员并集）
+            name_coverage = {}
+            name_all_members = {}
+            for n in by_name.keys():
+                all_groups = _all_hit_groups_for_name(n, bond_type, deck_set)
+                all_members = set()
+                for g in all_groups:
+                    all_members.update(g["members"])
+                name_coverage[n] = len(all_members)
+                name_all_members[n] = sorted(all_members)
+
+            # 数据顺序（top_groups 里首次出现的索引）
+            first_idx = {}
+            for i, g in enumerate(top_groups):
+                if g["name"] not in first_idx:
+                    first_idx[g["name"]] = i
+
+            sorted_names = sorted(
+                by_name.keys(),
+                key=lambda n: (-name_coverage[n], first_idx[n])
+            )
+
+            primary_name = sorted_names[0]
+            result[name].append({
+                "type": bond_type, "name": primary_name,
+                "members": name_all_members[primary_name], "value": best,
+                "status": "normal",
+            })
+            for n in sorted_names[1:]:
                 result[name].append({
-                    "type": bond_type, "name": g["name"],
-                    "members": g["members"], "value": best,
-                    "status": "normal",
+                    "type": bond_type, "name": n,
+                    "members": name_all_members[n], "value": best,
+                    "status": "disabled",
                 })
+
+            # 低值组
             for g in find_sub(name, bond_type, best):
                 if _bonds_support_count(g, bond_type, per_card) == 1:
                     result[name].append({
@@ -469,8 +538,8 @@ def calc_bonds_display(deck_names):
                         "members": g["members"], "value": g["value"],
                         "status": "disabled",
                     })
-    return result
 
+    return result
 
 def calc_damage_detail(deck, weak_attr, fatigue_data):
     """每卡伤害明细，用于 hover 展示。"""
