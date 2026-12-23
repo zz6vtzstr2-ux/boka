@@ -214,26 +214,44 @@ def challenge_materials(level, win_index):
     return integer
 
 # ========== 世界 Boss 疲劳 ==========
-def fatigue_coef(times):
-    return 1.0 / (1.0 + times * 0.3)
+FATIGUE_COEF_TABLE = {
+    0: 1.00,   # 第 1 次
+    1: 0.88,   # 第 2 次
+    2: 0.78,   # 第 3 次
+    3: 0.69,   # 第 4 次
+    4: 0.61,   # 第 5 次
+    5: 0.54,   # 第 6 次
+    6: 0.47,   # 第 7 次
+    7: 0.42,   # 第 8 次
+    8: 0.37,   # 第 9 次
+    9: 0.33,   # 第 10 次
+    10: 0.29,  # 第 11 次
+    11: 0.25,  # 第 12 次
+    12: 0.22,  # 第 13 次
+    13: 0.20,  # 第 14 次
+}
 
-def real_attr(value, times):
-    return int(value * fatigue_coef(times))
+def fatigue_coef(times):
+    if times < 0:
+        return 1.0
+    if times >= 14:
+        return 0.0
+    return FATIGUE_COEF_TABLE[times]
 
 # ========== 世界 Boss 伤害 ==========
-def boss_card_damage(card, weak_attr, fatigue_times, bond_bonus=0.0):
+def boss_deck_damage_with_bond(deck, weak_attr, fatigue_data):
+    bond_map = calc_bond_bonus_for_deck(deck)
     attrs = ["lead", "might", "intel", "politics", "charm"]
-    main_val = real_attr(card[weak_attr], fatigue_times)
-    other_sum = sum(real_attr(card[a], fatigue_times) for a in attrs if a != weak_attr)
-    damage = main_val * 3.0 + other_sum * 1.0
-    damage = damage * (1 + bond_bonus)
-    return int(damage)
-
-def boss_deck_damage(deck, weak_attr, fatigue_data, bond_bonus=0.0):
     total = 0
     for card in deck:
         times = fatigue_data.get(str(card["id"]), 0)
-        total += boss_card_damage(card, weak_attr, times, bond_bonus)
+        bonus, penalty = bond_map.get(card["name"], (0.0, 0.0))
+        fc = fatigue_coef(times)
+        main_panel = card[weak_attr]
+        other_panel = sum(card[a] for a in attrs if a != weak_attr)
+        panel_base = main_panel * 3 + other_panel
+        multiplier = max(0.0, 1.0 + bonus - penalty)
+        total += int(panel_base * multiplier * fc)
     return total
 
 # ========== 世界 Boss 血量 ==========
@@ -542,7 +560,7 @@ def calc_bonds_display(deck_names):
     return result
 
 def calc_damage_detail(deck, weak_attr, fatigue_data):
-    """每卡伤害明细，用于 hover 展示。"""
+    """每卡伤害明细，用于弹窗展示。"""
     bond_map = calc_bond_bonus_for_deck(deck)
     per_card = calc_bonds_per_card([c["name"] for c in deck])
     attrs = ["lead", "might", "intel", "politics", "charm"]
@@ -552,13 +570,14 @@ def calc_damage_detail(deck, weak_attr, fatigue_data):
     total = 0
     for card in deck:
         times = fatigue_data.get(str(card["id"]), 0)
-        main_val = real_attr(card[weak_attr], times)
-        other_sum = sum(real_attr(card[a], times) for a in other_attrs)
-        base_damage = int(main_val * 3.0 + other_sum * 1.0)
+        fc = fatigue_coef(times)
+        main_panel = card[weak_attr]
+        other_panel = sum(card[a] for a in other_attrs)
+        panel_base = main_panel * 3 + other_panel
 
         bonus, penalty = bond_map.get(card["name"], (0.0, 0.0))
         multiplier = max(0.0, 1.0 + bonus - penalty)
-        final_damage = int(base_damage * multiplier)
+        final_damage = int(panel_base * multiplier * fc)
         total += final_damage
 
         pc = per_card.get(card["name"], {})
@@ -571,9 +590,10 @@ def calc_damage_detail(deck, weak_attr, fatigue_data):
             "id": card["id"], "name": card["name"],
             "nick": card.get("nick", ""),
             "fatigue_times": times,
-            "main_fatigued": main_val,
-            "other_fatigued": other_sum,
-            "base_damage": base_damage,
+            "fatigue_coef_pct": round(fc * 100),
+            "main_panel": main_panel,
+            "other_panel": other_panel,
+            "panel_base": panel_base,
             "rel_bonus": round(rel_b * 100),
             "reg_bonus": round(reg_b * 100),
             "pos_bonus": round(pos_b * 100),
