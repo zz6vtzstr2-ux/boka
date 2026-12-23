@@ -221,7 +221,7 @@ def ensure_world_boss():
     if wb is None:
         random.seed(current_week * 31)
         boss = random.choice(BOSS_LIST)
-        max_hp = int((30 + (current_week - 1) * 1.2) * 10000)
+        max_hp = int((15 + (current_week - 1) * 0.4) * 10000)
         wb = WorldBoss(
             id=1, week_num=current_week,
             boss_name=boss["name"], boss_troop=boss["troop"],
@@ -245,7 +245,7 @@ def ensure_world_boss():
         ).delete(synchronize_session=False)
         random.seed(current_week * 31)
         boss = random.choice(BOSS_LIST)
-        max_hp = int((30 + (current_week - 1) * 1.2) * 10000)
+        max_hp = int((15 + (current_week - 1) * 0.4) * 10000)
         wb.week_num = current_week
         wb.boss_name = boss["name"]
         wb.boss_troop = boss["troop"]
