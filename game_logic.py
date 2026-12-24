@@ -513,20 +513,24 @@ def calc_bonds_display(deck_names):
             for g in top_groups:
                 by_name.setdefault(g["name"], []).append(g)
 
-            # 计算每个 name 的总覆盖（所有命中组的成员并集）
             name_coverage = {}
             name_all_members = {}
             name_groups = {}
             for n in by_name.keys():
                 all_groups = _all_hit_groups_for_name(n, bond_type, deck_set)
-                all_members = set()
-                groups_for_n = []
+                # name_coverage 仍用「所有命中组」的并集（用于同值多 name 排序）
+                all_members_all = set()
                 for g in all_groups:
-                    all_members.update(g["members"])
-                    groups_for_n.append(list(g["members"]))
-                name_coverage[n] = len(all_members)
-                name_all_members[n] = sorted(all_members)
-                name_groups[n] = groups_for_n
+                    all_members_all.update(g["members"])
+                name_coverage[n] = len(all_members_all)
+
+                # members / groups 按「当前卡参与」过滤
+                groups_for_card = [list(g["members"]) for g in all_groups if name in g["members"]]
+                members_for_card = set()
+                for g in groups_for_card:
+                    members_for_card.update(g)
+                name_all_members[n] = sorted(members_for_card)
+                name_groups[n] = groups_for_card
 
             # 数据顺序（top_groups 里首次出现的索引）
             first_idx = {}
