@@ -3944,6 +3944,10 @@ def world_boss():
         card_ids = json_loads_safe(ab.card_ids)
         cards = [enrich_card(CARD_BY_ID.get(cid)) for cid in card_ids if CARD_BY_ID.get(cid)]
         cards = [c for c in cards if c]
+        names = [c["name"] for c in cards]
+        bonds_display = calc_bonds_display(names) if names else {}
+        for c in cards:
+            c["my_bonds"] = bonds_display.get(c["name"], [])
         now = datetime.now()
         total_secs = int((ab.ends_at - ab.started_at).total_seconds())
         passed = int((now - ab.started_at).total_seconds())
