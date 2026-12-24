@@ -435,9 +435,18 @@
 
     .ft-outside {
       text-align: center;
+      margin-top: 2px;
+    }
+    .ft-capsule {
+      display: inline-block;
+      background: #fce8ec;
+      color: #b85a6a;
+      border: 1px solid #e8c8d0;
+      padding: 2px 10px;
+      border-radius: 10px;
       font-size: 11px;
-      margin-top: 4px;
       font-weight: bold;
+      letter-spacing: 1px;
     }
 
     .progress-row {
@@ -1107,7 +1116,7 @@
               <div class="my-bonds">${bondsHtml}</div>
             </div>
           </div>
-          <div class="ft-outside" style="color:${fatigueColor(times)};">出战 ${times} 次</div>
+          <div class="ft-outside"><span class="ft-capsule">本周出战 ${times} 次</span></div>
         </div>
       `;
     }
