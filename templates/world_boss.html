@@ -286,14 +286,20 @@
     }
     .card-pair {
       display: flex;
+      flex-direction: column;
       gap: 6px;
       border: 4px double #f0e0a0;
       border-radius: 12px;
       padding: 6px;
       background: #fffdf5;
+    }
+    /* 上半：立绘 | 简介+五维，跟 pick 页一致 */
+    .card-pair-top {
+      display: flex;
+      gap: 6px;
       align-items: stretch;
     }
-    .card-pair .face {
+    .card-pair-top .face {
       flex: 1;
       border-radius: 8px;
       overflow: hidden;
@@ -301,55 +307,17 @@
       display: flex;
       flex-direction: column;
     }
-    .card-pair .face.left-col {
-      flex-direction: column;
-    }
-    .card-pair .face.left-col .img-wrap {
-      flex: 1;
-      overflow: hidden;
-      background: #fff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 100px;
-    }
-    .card-pair .face.left-col .img-wrap img {
+    .card-pair-top .face.left-col img {
       width: 100%;
-      height: auto;
       display: block;
     }
-    .card-pair .face.left-col .info-below {
-      padding: 6px 4px 4px 4px;
-      text-align: center;
-      height: 40px;
-      flex-shrink: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-    .card-pair .face.left-col .info-below .stars {
-      font-size: 13px;
-      letter-spacing: 1px;
-      margin-bottom: 2px;
-      line-height: 1.3;
-    }
-    .card-pair .face.left-col .info-below .name {
-      font-size: 12px;
-      font-weight: bold;
-      color: #4a4a4a;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      line-height: 1.3;
-    }
-    .card-pair .face.back-content {
+    .card-pair-top .face.back-content {
       padding: 8px;
       font-size: 11px;
-      flex: 1;
       display: flex;
       flex-direction: column;
     }
-    .back-title {
+    .card-pair-top .back-title {
       display: inline-block;
       background: #fdf6d8;
       color: #8a6d1f;
@@ -361,7 +329,7 @@
       margin-bottom: 6px;
       align-self: flex-start;
     }
-    .back-bio {
+    .card-pair-top .back-bio {
       font-size: 10px;
       color: #777;
       line-height: 1.4;
@@ -369,21 +337,20 @@
       max-height: 80px;
       overflow: hidden;
     }
-    .attr-bars {
+    .card-pair-top .attr-bars {
       display: flex;
       justify-content: space-around;
-      align-items: flex-start;
+      align-items: stretch;
       flex: 1;
     }
-    .attr-bar {
+    .card-pair-top .attr-bar {
       display: flex;
       flex-direction: column;
       align-items: center;
-      height: 100%;
-      width: 20%;
+      flex: 1;
     }
-    .attr-bar .label { font-size: 9px; color: #888; margin-bottom: 2px; }
-    .attr-bar .bar-wrap {
+    .card-pair-top .attr-bar .label { font-size: 9px; color: #888; margin-bottom: 2px; }
+    .card-pair-top .attr-bar .bar-wrap {
       flex: 1;
       width: 10px;
       background: transparent;
@@ -393,23 +360,48 @@
       justify-content: flex-start;
       overflow: hidden;
     }
-    .attr-bar .bar { width: 100%; border-radius: 3px; }
-    .attr-bar .value { font-size: 9px; font-weight: bold; color: #555; margin-top: 2px; }
+    .card-pair-top .attr-bar .bar { width: 100%; border-radius: 3px; }
+    .card-pair-top .attr-bar .value { font-size: 9px; font-weight: bold; color: #555; margin-top: 2px; }
     .b-lead { background: #c8e0c8; }
     .b-might { background: #e8c8b8; }
     .b-intel { background: #d8c8e8; }
     .b-politics { background: #f0dcb0; }
     .b-charm { background: #e8b8c8; }
 
-    /* 右列底部：羁绊词条 */
-    .my-bonds {
+    /* 下半：星星+名字 | 词条 */
+    .card-pair-bottom {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
+      gap: 6px;
+      align-items: flex-start;
+    }
+    .card-pair-bottom .info-below {
+      flex: 0 0 auto;
+      text-align: left;
+      padding: 2px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .card-pair-bottom .info-below .stars {
+      font-size: 15px;
+      letter-spacing: 1px;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+    .card-pair-bottom .info-below .name {
+      font-size: 14px;
+      font-weight: bold;
+      color: #4a4a4a;
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+    .card-pair-bottom .my-bonds {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 4px;
-      margin-top: 6px;
-      min-height: 40px;
-      align-content: flex-start;
+      align-content: start;
+      min-width: 0;
     }
     .my-bond-tag {
       display: inline-block;
@@ -422,6 +414,10 @@
       cursor: pointer;
       user-select: none;
       white-space: nowrap;
+      text-align: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
     }
     .my-bond-tag.enemy {
       background: #fce8ec;
@@ -436,7 +432,6 @@
     }
     .my-bond-tag:hover { opacity: 0.8; }
 
-    /* 框外：出战次数 */
     .ft-outside {
       text-align: center;
       font-size: 11px;
@@ -1085,44 +1080,26 @@
       return `
         <div class="card-pair-wrap">
           <div class="card-pair" style="border-color:${qualityColor};">
-            <div class="face left-col">
-              <div class="img-wrap">
+            <div class="card-pair-top">
+              <div class="face left-col">
                 <img loading="lazy" src="/static/cards/${c.name}.PNG" alt="${c.name}">
               </div>
+              <div class="face back-content">
+                <div class="back-title">人物简介</div>
+                <div class="back-bio">${c.info || ''}</div>
+                <div class="attr-bars">
+                  <div class="attr-bar"><div class="label">统率</div><div class="bar-wrap"><div class="bar b-lead" style="height:${c.lead/maxAttr*100}%"></div></div><div class="value">${c.lead}</div></div>
+                  <div class="attr-bar"><div class="label">武力</div><div class="bar-wrap"><div class="bar b-might" style="height:${c.might/maxAttr*100}%"></div></div><div class="value">${c.might}</div></div>
+                  <div class="attr-bar"><div class="label">智力</div><div class="bar-wrap"><div class="bar b-intel" style="height:${c.intel/maxAttr*100}%"></div></div><div class="value">${c.intel}</div></div>
+                  <div class="attr-bar"><div class="label">政治</div><div class="bar-wrap"><div class="bar b-politics" style="height:${c.politics/maxAttr*100}%"></div></div><div class="value">${c.politics}</div></div>
+                  <div class="attr-bar"><div class="label">魅力</div><div class="bar-wrap"><div class="bar b-charm" style="height:${c.charm/maxAttr*100}%"></div></div><div class="value">${c.charm}</div></div>
+                </div>
+              </div>
+            </div>
+            <div class="card-pair-bottom">
               <div class="info-below">
                 <div class="stars" style="color:${qualityColor};">${stars}</div>
                 <div class="name">${c.nick}·${c.name}</div>
-              </div>
-            </div>
-            <div class="face back-content">
-              <div class="back-title">人物简介</div>
-              <div class="back-bio">${c.info || ''}</div>
-              <div class="attr-bars">
-                <div class="attr-bar">
-                  <div class="label">统率</div>
-                  <div class="bar-wrap"><div class="bar b-lead" style="height:${c.lead/maxAttr*100}%"></div></div>
-                  <div class="value">${c.lead}</div>
-                </div>
-                <div class="attr-bar">
-                  <div class="label">武力</div>
-                  <div class="bar-wrap"><div class="bar b-might" style="height:${c.might/maxAttr*100}%"></div></div>
-                  <div class="value">${c.might}</div>
-                </div>
-                <div class="attr-bar">
-                  <div class="label">智力</div>
-                  <div class="bar-wrap"><div class="bar b-intel" style="height:${c.intel/maxAttr*100}%"></div></div>
-                  <div class="value">${c.intel}</div>
-                </div>
-                <div class="attr-bar">
-                  <div class="label">政治</div>
-                  <div class="bar-wrap"><div class="bar b-politics" style="height:${c.politics/maxAttr*100}%"></div></div>
-                  <div class="value">${c.politics}</div>
-                </div>
-                <div class="attr-bar">
-                  <div class="label">魅力</div>
-                  <div class="bar-wrap"><div class="bar b-charm" style="height:${c.charm/maxAttr*100}%"></div></div>
-                  <div class="value">${c.charm}</div>
-                </div>
               </div>
               <div class="my-bonds">${bondsHtml}</div>
             </div>
