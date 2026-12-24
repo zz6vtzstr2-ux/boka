@@ -368,15 +368,15 @@
     .b-politics { background: #f0dcb0; }
     .b-charm { background: #e8b8c8; }
 
-    /* 下半：星星+名字 | 词条 */
+    /* 下半：左右各 1/2 列 — 左列星星+名字居中，右列词条 2 列 */
     .card-pair-bottom {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 6px;
-      align-items: flex-start;
+      align-items: start;
     }
     .card-pair-bottom .info-below {
-      flex: 0 0 auto;
-      text-align: left;
+      text-align: center;
       padding: 2px 4px;
       display: flex;
       flex-direction: column;
@@ -396,10 +396,9 @@
       white-space: nowrap;
     }
     .card-pair-bottom .my-bonds {
-      flex: 1;
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 4px;
+      gap: 3px;
       align-content: start;
       min-width: 0;
     }
@@ -408,9 +407,10 @@
       background: #fdf6d8;
       color: #8a6d1f;
       border: 1px solid #f0e0a0;
-      padding: 2px 8px;
-      border-radius: 8px;
-      font-size: 10px;
+      padding: 1px 4px;
+      border-radius: 6px;
+      font-size: 9px;
+      line-height: 1.4;
       cursor: pointer;
       user-select: none;
       white-space: nowrap;
