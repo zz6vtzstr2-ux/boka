@@ -256,7 +256,7 @@ def boss_deck_damage_with_bond(deck, weak_attr, fatigue_data):
 
 # ========== 世界 Boss 血量 ==========
 def boss_hp(week_num):
-    return int((30 + (week_num - 1) * 1.2) * 10000)
+    return int((15 + (week_num - 1) * 0.4) * 10000)
 
 # ========== 羁绊计算 ==========
 def calc_relation_bonus(deck_names):
@@ -617,15 +617,3 @@ def calc_bond_bonus_for_deck(deck):
         penalty = ene.get(n, 0)
         result[n] = (bonus, penalty)
     return result
-
-def boss_deck_damage_with_bond(deck, weak_attr, fatigue_data):
-    bond_map = calc_bond_bonus_for_deck(deck)
-    total = 0
-    for card in deck:
-        times = fatigue_data.get(str(card["id"]), 0)
-        bonus, penalty = bond_map.get(card["name"], (0.0, 0.0))
-        dmg = boss_card_damage(card, weak_attr, times, 0.0)
-        multiplier = 1.0 + bonus - penalty
-        multiplier = max(0.0, multiplier)
-        total += int(dmg * multiplier)
-    return total
