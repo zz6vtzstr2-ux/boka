@@ -1046,7 +1046,9 @@
         enemy: "仇敌类羁绊",
       };
       document.getElementById('bmType').textContent = typeMap[b.type] || "";
-      document.getElementById('bmMembers').textContent = "参与： " + b.members.join(" + ");
+      const groups = b.groups || [b.members];
+      const membersHtml = groups.map(g => `<div>${g.join(' + ')}</div>`).join('');
+      document.getElementById('bmMembers').innerHTML = "参与：<br>" + membersHtml;
       if (b.type === 'enemy') {
         document.getElementById('bmValue').textContent = `减益： -${Math.round(b.value*100)}%`;
         document.getElementById('bmValue').style.color = '#b85a6a';
