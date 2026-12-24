@@ -516,13 +516,17 @@ def calc_bonds_display(deck_names):
             # 计算每个 name 的总覆盖（所有命中组的成员并集）
             name_coverage = {}
             name_all_members = {}
+            name_groups = {}
             for n in by_name.keys():
                 all_groups = _all_hit_groups_for_name(n, bond_type, deck_set)
                 all_members = set()
+                groups_for_n = []
                 for g in all_groups:
                     all_members.update(g["members"])
+                    groups_for_n.append(list(g["members"]))
                 name_coverage[n] = len(all_members)
                 name_all_members[n] = sorted(all_members)
+                name_groups[n] = groups_for_n
 
             # 数据顺序（top_groups 里首次出现的索引）
             first_idx = {}
@@ -538,13 +542,17 @@ def calc_bonds_display(deck_names):
             primary_name = sorted_names[0]
             result[name].append({
                 "type": bond_type, "name": primary_name,
-                "members": name_all_members[primary_name], "value": best,
+                "members": name_all_members[primary_name],
+                "groups": name_groups[primary_name],
+                "value": best,
                 "status": "normal",
             })
             for n in sorted_names[1:]:
                 result[name].append({
                     "type": bond_type, "name": n,
-                    "members": name_all_members[n], "value": best,
+                    "members": name_all_members[n],
+                    "groups": name_groups[n],
+                    "value": best,
                     "status": "disabled",
                 })
 
@@ -553,7 +561,9 @@ def calc_bonds_display(deck_names):
                 if _bonds_support_count(g, bond_type, per_card) == 1:
                     result[name].append({
                         "type": bond_type, "name": g["name"],
-                        "members": g["members"], "value": g["value"],
+                        "members": g["members"],
+                        "groups": [list(g["members"])],
+                        "value": g["value"],
                         "status": "disabled",
                     })
 
