@@ -646,11 +646,6 @@
       width: 100%;
       border: 4px double #f0e0a0;
     }
-    .bond-modal-inner h3 {
-      margin: 0 0 10px 0;
-      font-size: 18px;
-      color: #8a6d1f;
-    }
     .bond-modal-inner .bm-type {
       font-size: 12px;
       color: #999;
@@ -969,11 +964,13 @@
   <!-- 羁绊详情弹窗 -->
   <div class="bond-modal" id="bondModal" onclick="if(event.target===this)closeBondModal()">
     <div class="bond-modal-inner">
-      <h3 id="bmName"></h3>
+      <div class="rank-modal-header">
+        <h3 id="bmName"></h3>
+        <button class="rank-close-btn" onclick="closeBondModal()">关闭</button>
+      </div>
       <div class="bm-type" id="bmType"></div>
       <div class="bm-members" id="bmMembers"></div>
       <div class="bm-value" id="bmValue"></div>
-      <button class="bm-close" onclick="closeBondModal()">关闭</button>
     </div>
   </div>
 
