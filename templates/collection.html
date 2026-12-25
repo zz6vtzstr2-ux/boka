@@ -333,6 +333,65 @@
       z-index: 999;
     }
     .toast.show { opacity: 1; transform: translateY(0); }
+    .card-btns button.grayed,
+    .card-btns button.grayed:hover {
+      background: #cccccc;
+      color: #f0f0f0;
+      box-shadow: none;
+      transform: none;
+      cursor: pointer;
+    }
+
+    /* 通用确认/信息弹窗 */
+    .confirm-modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 400;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .confirm-modal.active { display: flex; }
+    .confirm-inner {
+      background: #fffdf5;
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 400px;
+      width: 100%;
+      border: 4px double #f0e0a0;
+      text-align: center;
+    }
+    .confirm-inner .confirm-msg {
+      font-size: 15px;
+      color: #555;
+      line-height: 1.7;
+      margin-bottom: 20px;
+      white-space: pre-wrap;
+    }
+    .confirm-btns {
+      display: flex;
+      gap: 10px;
+    }
+    .confirm-btn {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      font-family: inherit;
+      letter-spacing: 2px;
+      background: #ffffff;
+      color: #666;
+      border: 1px solid #d8d0bc;
+    }
+    .confirm-btn.confirm-primary {
+      background: #5bb8e8;
+      color: #fff;
+      border: none;
+    }
   </style>
 </head>
 <body>
@@ -361,6 +420,16 @@
     <div class="card-grid" id="grid"></div>
   </div>
 
+  <div class="confirm-modal" id="confirmModal">
+    <div class="confirm-inner">
+      <div class="confirm-msg" id="confirmMsg"></div>
+      <div class="confirm-btns">
+        <button class="confirm-btn" id="confirmCancelBtn" onclick="confirmChoose(false)">取消</button>
+        <button class="confirm-btn confirm-primary" onclick="confirmChoose(true)">确定</button>
+      </div>
+    </div>
+  </div>
+  
   <div class="toast" id="toast"></div>
 
   <script>
@@ -382,7 +451,16 @@
           const starStr = '★'.repeat(ownedCard.star);
           const canUp = ownedCard.can_upgrade;
           const count = ownedCard.count;
-
+          const classOwned = ownedCard.class_owned;
+          const upgradedLast = ownedCard.level > 1 && count <= 1;
+          let donateBtnHtml;
+          if (classOwned || upgradedLast) {
+            donateBtnHtml = `<button disabled>捐献</button>`;
+          } else if (ownedCard.is_active) {
+            donateBtnHtml = `<button class="grayed" onclick="tryDonate(${c.id})">捐献</button>`;
+          } else {
+            donateBtnHtml = `<button onclick="tryDonate(${c.id})">捐献</button>`;
+          }
           slot.innerHTML = `
             <div style="position:relative;width:100%;max-width:180px;padding-top:12px;">
               ${count > 1 ? `<div class="count-badge">×${count}</div>` : ''}
@@ -435,7 +513,7 @@
             </div>
             <div class="card-btns">
               <button ${canUp ? '' : 'disabled'} onclick="upgrade(${c.id})">升星</button>
-              <button ${(ownedCard.class_owned || (ownedCard.level > 1 && ownedCard.count <= 1)) ? 'disabled' : ''} onclick="donate(${c.id})">捐献</button>
+              ${donateBtnHtml}
             </div>
           `;
         } else {
@@ -469,7 +547,56 @@
       setTimeout(() => location.reload(), 600);
     }
 
-    async function donate(cardId) {
+    let confirmResolver = null;
+    let confirmMode = 'confirm';
+    function showConfirm(msg) {
+      return new Promise(resolve => {
+        document.getElementById('confirmMsg').textContent = msg;
+        document.getElementById('confirmCancelBtn').style.display = 'block';
+        document.getElementById('confirmModal').classList.add('active');
+        confirmMode = 'confirm';
+        confirmResolver = resolve;
+      });
+    }
+    function showInfo(msg) {
+      return new Promise(resolve => {
+        document.getElementById('confirmMsg').textContent = msg;
+        document.getElementById('confirmCancelBtn').style.display = 'none';
+        document.getElementById('confirmModal').classList.add('active');
+        confirmMode = 'info';
+        confirmResolver = resolve;
+      });
+    }
+    function confirmChoose(ok) {
+      document.getElementById('confirmModal').classList.remove('active');
+      if (confirmResolver) {
+        if (confirmMode === 'confirm') {
+          confirmResolver(ok);
+        } else {
+          confirmResolver(true);
+        }
+        confirmResolver = null;
+      }
+    }
+
+    async function tryDonate(cardId) {
+      const card = owned.find(o => o.id === cardId);
+      if (!card) return;
+
+      if (card.is_active) {
+        await showInfo('该卡正在出战中，无法捐献。\n请等收兵后再试。');
+        return;
+      }
+
+      if (card.count === 1) {
+        let msg = '你只有一张该卡，确认捐献？';
+        if (card.is_deployed) {
+          msg += '\n\n（该卡正派驻家园，捐出后将自动下阵）';
+        }
+        const ok = await showConfirm(msg);
+        if (!ok) return;
+      }
+
       const res = await fetch('/donate', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
