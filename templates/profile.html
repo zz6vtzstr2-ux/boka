@@ -264,6 +264,28 @@
       document.querySelectorAll('.data-content').forEach(d => d.classList.remove('active'));
       document.getElementById('data-' + key).classList.add('active');
     }
+  
+    // ★ 新增：头像上传结果提示
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const err = params.get('avatar_err');
+      const ok = params.get('avatar_ok');
+      if (err || ok) {
+        const msg = err ? ('上传失败：' + err) : '头像已更换！';
+        const bg = err ? 'rgba(184,90,106,0.95)' : 'rgba(44,110,90,0.95)';
+        const div = document.createElement('div');
+        div.textContent = msg;
+        div.style.cssText = `
+          position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%);
+          background: ${bg}; color: #fff; padding: 14px 24px; border-radius: 14px;
+          font-size: 16px; font-weight: bold; z-index: 9999;
+          box-shadow: 0 4px 16px rgba(0,0,0,0.3); max-width: 90vw;
+        `;
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 3000);
+        history.replaceState({}, '', window.location.pathname);
+      }
+    })();   
   </script>
 </body>
 </html>
