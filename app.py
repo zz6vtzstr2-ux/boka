@@ -2256,6 +2256,7 @@ def _build_room_state(room):
 @app.route('/boka')
 @login_required
 def boka():
+    ensure_boka_month_settled()   # ← 确保这里也有
     season_start = get_current_season_start()
     season_games = BokaGameRecord.query.filter(
         BokaGameRecord.username == current_user.username,
