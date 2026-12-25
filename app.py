@@ -524,7 +524,7 @@ def serve_avatar(name):
             path = os.path.join(base, name + ext)
         if os.path.exists(path):
             resp = make_response(send_from_directory(base, os.path.basename(path)))
-            resp.headers['Cache-Control'] = 'public, max-age=3600'
+            resp.headers['Cache-Control'] = 'public, max-age=60'
             return resp
     return "Not Found", 404
 
@@ -4795,27 +4795,65 @@ def change_password():
 @login_required
 def upload_avatar():
     file = request.files.get('avatar')
-    if not file:
-        return redirect(url_for('profile'))
-    fname = file.filename or ''
-    if '.' not in fname:
-        return redirect(url_for('profile'))
-    ext = fname.rsplit('.', 1)[1].lower()
-    if ext not in ('png', 'jpg', 'jpeg'):
-        return redirect(url_for('profile'))
+    if not file or not file.filename:
+        return redirect(url_for('profile') + '?avatar_err=没有选择文件')
+
+    # 大小限制 5MB
     file.seek(0, 2)
     size = file.tell()
     file.seek(0)
-    if size > 2 * 1024 * 1024:
-        return redirect(url_for('profile'))
+    if size > 5 * 1024 * 1024:
+        return redirect(url_for('profile') + '?avatar_err=文件太大（最大 5MB）')
+
     avatars_dir = os.path.join(app.static_folder, 'avatars')
     os.makedirs(avatars_dir, exist_ok=True)
     path = os.path.join(avatars_dir, f"{current_user.username}.jpg")
-    file.save(path)
+
+    try:
+        from PIL import Image
+        import io
+        img = Image.open(io.BytesIO(file.read()))
+        # 处理透明底（png 转 jpg 需要）
+        if img.mode in ('RGBA', 'LA', 'P'):
+            bg = Image.new('RGB', img.size, (255, 255, 255))
+            if img.mode == 'P':
+                img = img.convert('RGBA')
+            bg.paste(img, mask=img.split()[-1] if img.mode == 'RGBA' else None)
+            img = bg
+        else:
+            img = img.convert('RGB')
+        # 等比缩放，最长边 512
+        img.thumbnail((512, 512))
+        img.save(path, 'JPEG', quality=85)
+    except ImportError:
+        # 没装 Pillow → 回退到旧逻辑
+        fname = file.filename or ''
+        if '.' not in fname:
+            return redirect(url_for('profile') + '?avatar_err=文件名无扩展名')
+        ext = fname.rsplit('.', 1)[1].lower()
+        if ext not in ('png', 'jpg', 'jpeg'):
+            return redirect(url_for('profile') + '?avatar_err=只支持 png/jpg/jpeg')
+        file.save(path)
+    except Exception as e:
+        print(f"⚠️ avatar upload failed: {e}", flush=True)
+        return redirect(url_for('profile') + f'?avatar_err=处理失败：{str(e)[:60]}')
+
     current_user.last_avatar_change = datetime.now()
     db.session.commit()
-    return redirect(url_for('profile'))
+    return redirect(url_for('profile') + '?avatar_ok=1')
 # ========== 临时创建账号 ==========
+
+@app.route('/create_doudou')
+def create_doudou():
+    u = User.query.filter_by(username='doudou').first()
+    if u:
+        return f"已存在：{u.username} / 昵称 {u.nickname}"
+    u = User(username='doudou', nickname='豆豆')
+    u.set_password('doudou')
+    db.session.add(u)
+    db.session.commit()
+    return f"创建成功：账号 {u.username} / 密码 doudou / 昵称 {u.nickname}"
+
 @app.route('/init_accounts')
 def init_accounts():
     ACCOUNTS = [
