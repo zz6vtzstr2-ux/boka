@@ -70,6 +70,14 @@
       transition: transform 0.15s;
     }
     .btn-top-cancel:hover { background: #f9f5e8; transform: translateY(-2px); }
+    .btn-top-cancel:disabled,
+    .btn-top-cancel:disabled:hover {
+      background: #e8e8e8;
+      color: #aaa;
+      border-color: #d8d8d8;
+      cursor: not-allowed;
+      transform: none;
+    }
     .btn-top-confirm {
       padding: 10px 24px;
       border-radius: 10px;
@@ -305,8 +313,8 @@
           <div class="en">Select Heroes</div>
         </div>
         <div class="header-actions">
-          <button class="btn-top-cancel" onclick="cancelPick()">取消</button>
-          <button class="btn-top-confirm" id="confirmBtn" onclick="confirmPick()" disabled>确定</button>
+          <button class="btn-top-cancel" id="resetBtn" onclick="resetPick()">重置</button>
+          <button class="btn-top-confirm" id="confirmBtn" onclick="confirmPick()">确定</button>
         </div>
       </div>
 
@@ -350,7 +358,10 @@
 
     function updateCount() {
       document.getElementById('selCount').textContent = selectedCards.length;
-      document.getElementById('confirmBtn').disabled = selectedCards.length === 0;
+      const confirmBtn = document.getElementById('confirmBtn');
+      if (confirmBtn) confirmBtn.disabled = false;
+      const resetBtn = document.getElementById('resetBtn');
+      if (resetBtn) resetBtn.disabled = selectedCards.length === 0;
     }
 
     function sortBy(key, btn) {
@@ -475,7 +486,6 @@
     }
 
     async function confirmPick() {
-      if (selectedCards.length === 0) { showToast('请至少选 1 张卡'); return; }
       const res = await fetch('/world_boss/deck/save', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -490,8 +500,11 @@
       window.location.href = '/world_boss';
     }
 
-    function cancelPick() {
-      window.location.href = '/world_boss';
+    function resetPick() {
+      if (selectedCards.length === 0) return;
+      selectedCards = [];
+      updateCount();
+      renderGrid();
     }
 
     updateCount();
