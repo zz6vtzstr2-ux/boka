@@ -530,10 +530,10 @@
       flex-wrap: wrap;
     }
     .deck-actions button {
-      padding: 6px 14px;
+      padding: 8px 18px;
       border: none;
       border-radius: 8px;
-      font-size: 13px;
+      font-size: 14px;
       font-weight: bold;
       cursor: pointer;
       font-family: inherit;
@@ -542,11 +542,15 @@
     }
     .deck-actions button:hover:not(:disabled) { background: #4aa8d8; }
     .deck-actions button:disabled { background: #ccc; cursor: not-allowed; }
-    .deck-actions button.grayed {
+    .deck-actions button.grayed,
+    .deck-actions button.grayed:hover {
       background: #ccc;
       cursor: not-allowed;
     }
-    .deck-actions .danger { background: #e8a8a8; }
+    .deck-actions .danger {
+      background: #e8a8a8;
+      margin-left: auto;
+    }
     .deck-actions .danger:hover { background: #d88888; }
 
     .new-deck-btn {
@@ -712,7 +716,7 @@
       letter-spacing: 2px;
     }
     .rank-close-btn {
-      padding: 6px 16px;
+      padding: 4px 12px;
       border-radius: 10px;
       background: #fce8ec;
       color: #b85a6a;
@@ -759,13 +763,6 @@
       max-height: 85vh;
       overflow-y: auto;
       border: 4px double #f0e0a0;
-    }
-    .damage-modal-inner h3 {
-      margin: 0 0 14px 0;
-      font-size: 18px;
-      color: #8a6d1f;
-      text-align: center;
-      letter-spacing: 2px;
     }
     .damage-modal-inner .card-detail {
       background: #f9f5e8;
@@ -994,9 +991,11 @@
   <!-- 伤害详情弹窗 -->
   <div class="damage-modal" id="damageModal" onclick="if(event.target===this)closeDamageModal()">
     <div class="damage-modal-inner">
-      <h3>伤害计算公式</h3>
+      <div class="rank-modal-header">
+        <h3>伤害计算公式</h3>
+        <button class="rank-close-btn" onclick="closeDamageModal()">关闭</button>
+      </div>
       <div id="damageDetailContent"></div>
-      <button class="rank-close" onclick="closeDamageModal()">关闭</button>
     </div>
   </div>
 
