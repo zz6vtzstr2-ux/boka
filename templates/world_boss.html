@@ -1254,7 +1254,7 @@
       let html = '';
       (d.detail.cards || []).forEach(card => {
         const ft = card.fatigue_times > 0
-          ? `（已出战 ${card.fatigue_times} 次 · 衰减 ${card.fatigue_coef_pct}%）`
+          ? `（已出战 ${card.fatigue_times} 次 · 衰减至 ${card.fatigue_coef_pct}%）`
           : '';
         html += `
           <div class="card-detail">
