@@ -485,6 +485,36 @@ def draw_card_route():
 def collection():
     coll = ensure_collection_migrated(current_user)
     class_ids = {r.card_id for r in ClassCollection.query.all()}
+
+    # 出战中卡 ID 集合（兼容新旧快照格式）
+    active_card_ids = set()
+    for ab in BossBattle.query.filter_by(user_id=current_user.id, finished=False).all():
+        for item in json_loads_safe(ab.card_ids):
+            if isinstance(item, dict):
+                try:
+                    active_card_ids.add(int(item["id"]))
+                except (ValueError, TypeError):
+                    pass
+            else:
+                try:
+                    active_card_ids.add(int(item))
+                except (ValueError, TypeError):
+                    pass
+
+    # 家园派驻卡 ID 集合（主将 + 副将 + 第二副将）
+    deployed_card_ids = set()
+    for d in (
+        current_user.get_building_cards(),
+        current_user.get_deputies(),
+        current_user.get_secondary_deputies(),
+    ):
+        for v in d.values():
+            if v:
+                try:
+                    deployed_card_ids.add(int(v))
+                except (ValueError, TypeError):
+                    pass
+
     cards_with_count = []
     for card in CARDS:
         cid = str(card["id"])
@@ -507,6 +537,8 @@ def collection():
             "upgrade_cost": level,
             "can_upgrade": count > level and level < 25,
             "class_owned": card["id"] in class_ids,
+            "is_active": card["id"] in active_card_ids,
+            "is_deployed": card["id"] in deployed_card_ids,
         })
     owned_count = len(cards_with_count)
     class_count = len(class_ids)
@@ -570,18 +602,60 @@ def donate():
     coll = ensure_collection_migrated(current_user)
     if card_id not in coll or coll[card_id]["count"] < 1:
         return jsonify({"error": "没有这张卡"}), 400
+
+    # 出战中检查（兼容新旧快照格式）
+    try:
+        card_id_int = int(card_id)
+    except (ValueError, TypeError):
+        return jsonify({"error": "无效卡 ID"}), 400
+
+    for ab in BossBattle.query.filter_by(user_id=current_user.id, finished=False).all():
+        for item in json_loads_safe(ab.card_ids):
+            if isinstance(item, dict):
+                try:
+                    item_id = int(item["id"])
+                except (ValueError, TypeError):
+                    continue
+            else:
+                try:
+                    item_id = int(item)
+                except (ValueError, TypeError):
+                    continue
+            if item_id == card_id_int:
+                return jsonify({"error": "该卡正在出战中，无法捐献"}), 400
+
     entry = coll[card_id]
     if entry.get("level", 1) > 1 and entry["count"] <= 1:
         return jsonify({"error": "已升星且仅剩 1 张的卡无法捐献"}), 400
-    existing = ClassCollection.query.filter_by(card_id=int(card_id)).first()
+    existing = ClassCollection.query.filter_by(card_id=card_id_int).first()
     if existing:
         return jsonify({"error": "班级已收藏此卡"}), 400
+
+    is_last_copy = (entry["count"] == 1)
+
     coll[card_id]["count"] -= 1
     if coll[card_id]["count"] <= 0:
         del coll[card_id]
     current_user.set_collection(coll)
+
+    # 独苗捐献后自动下阵（从家园主/副/第二副将中移除）
+    if is_last_copy:
+        for getter, setter in (
+            (current_user.get_building_cards, current_user.set_building_cards),
+            (current_user.get_deputies, current_user.set_deputies),
+            (current_user.get_secondary_deputies, current_user.set_secondary_deputies),
+        ):
+            d = getter()
+            changed = False
+            for bid, cid in list(d.items()):
+                if str(cid) == card_id:
+                    del d[bid]
+                    changed = True
+            if changed:
+                setter(d)
+
     record = ClassCollection(
-        card_id=int(card_id),
+        card_id=card_id_int,
         donor_username=current_user.nickname or current_user.username,
         donated_at=datetime.now()
     )
@@ -3883,12 +3957,15 @@ def world_boss():
 
     from game_logic import (calc_relation_bonus, calc_region_bonus, calc_position_bonus, calc_enemy_bonus)
 
-    def enrich_card(c):
+    def enrich_card(c, level_override=None):
         if not c: return None
         c2 = dict(c)
         cid = str(c2["id"])
-        entry = coll.get(cid)
-        lv = entry.get("level", 1) if entry else 1
+        if level_override is not None:
+            lv = level_override
+        else:
+            entry = coll.get(cid)
+            lv = entry.get("level", 1) if entry else 1
         bonus = lv - 1
         for attr in ("lead", "might", "intel", "politics", "charm"):
             c2[attr] = c2[attr] + bonus
@@ -3941,9 +4018,21 @@ def world_boss():
     active_battles_data = []
     active_card_ids = set()
     for ab in active_battles:
-        card_ids = json_loads_safe(ab.card_ids)
-        cards = [enrich_card(CARD_BY_ID.get(cid)) for cid in card_ids if CARD_BY_ID.get(cid)]
-        cards = [c for c in cards if c]
+        raw_snapshot = json_loads_safe(ab.card_ids)
+        snapshot = []
+        for item in raw_snapshot:
+            if isinstance(item, dict):
+                snapshot.append((str(item["id"]), item.get("level")))
+            else:
+                snapshot.append((str(item), None))
+        cards = []
+        for cid_str, snap_level in snapshot:
+            base = CARD_BY_ID.get(int(cid_str)) or CARD_BY_ID.get(cid_str)
+            if not base:
+                continue
+            c2 = enrich_card(base, level_override=snap_level)
+            if c2:
+                cards.append(c2)
         names = [c["name"] for c in cards]
         bonds_display = calc_bonds_display(names) if names else {}
         for c in cards:
@@ -3957,8 +4046,11 @@ def world_boss():
                                     "is_finished": is_finished, "damage": ab.damage,
                                     "started_at": ab.started_at.strftime("%H:%M"),
                                     "ends_at": ab.ends_at.strftime("%H:%M")})
-        for cid in card_ids:
-            active_card_ids.add(int(cid))
+        for cid_str, _ in snapshot:
+            try:
+                active_card_ids.add(int(cid_str))
+            except (ValueError, TypeError):
+                pass
     next_week = get_next_week_start()
     retreat_str = f"{next_week.month}月{next_week.day}日6时撤退"
     return render_template('world_boss.html',
@@ -4109,19 +4201,32 @@ def world_boss_attack():
     if not card_ids:
         return jsonify({"error": "卡组为空"}), 400
 
-    # 检测英雄冲突：跟现有所有未完成 Battle 里的卡比对
+    # 检测英雄冲突（兼容新旧快照格式）
     active_battles = BossBattle.query.filter_by(
         user_id=current_user.id, finished=False
     ).all()
     active_card_ids = set()
     for ab in active_battles:
-        for cid in json_loads_safe(ab.card_ids):
-            active_card_ids.add(int(cid))
+        for item in json_loads_safe(ab.card_ids):
+            if isinstance(item, dict):
+                try:
+                    active_card_ids.add(int(item["id"]))
+                except (ValueError, TypeError):
+                    pass
+            else:
+                try:
+                    active_card_ids.add(int(item))
+                except (ValueError, TypeError):
+                    pass
 
     conflicts = []
     for cid in card_ids:
-        if int(cid) in active_card_ids:
-            card = CARD_BY_ID.get(cid)
+        try:
+            cid_int = int(cid)
+        except (ValueError, TypeError):
+            continue
+        if cid_int in active_card_ids:
+            card = CARD_BY_ID.get(cid_int) or CARD_BY_ID.get(str(cid))
             if card:
                 conflicts.append(card["name"])
     if conflicts:
@@ -4129,8 +4234,9 @@ def world_boss_attack():
 
     coll = ensure_collection_migrated(current_user)
     cards = []
+    snapshot = []
     for cid in card_ids:
-        base = CARD_BY_ID.get(cid)
+        base = CARD_BY_ID.get(int(cid)) or CARD_BY_ID.get(str(cid))
         if not base:
             continue
         c2 = dict(base)
@@ -4140,8 +4246,11 @@ def world_boss_attack():
         for attr in ("lead", "might", "intel", "politics", "charm"):
             c2[attr] = c2[attr] + bonus
         cards.append(c2)
+        snapshot.append({"id": str(cid), "level": lv})
+
     if not cards:
         return jsonify({"error": "卡组为空"}), 400
+
     wb = ensure_world_boss()
     today_weak = get_today_weak_attr(wb)
     fatigue = current_user.get_boss_fatigue()
@@ -4149,7 +4258,7 @@ def world_boss_attack():
     now = datetime.now()
     battle = BossBattle(
         user_id=current_user.id, week_num=wb.week_num, deck_id=d.id,
-        card_ids=json_dumps_safe(card_ids), damage=damage,
+        card_ids=json_dumps_safe(snapshot), damage=damage,
         started_at=now, ends_at=now + timedelta(hours=BOSS_BATTLE_DURATION_HOURS),
         finished=False,
     )
