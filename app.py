@@ -16,7 +16,8 @@ from models import (
     WorldBoss, BossDeck, BossDamage, BossBattle,
     BokaRoom, BokaPlayer,
     BokaGame, BokaGamePlayer, BokaGameRecord,
-    ChallengeRecord, Mail, BossFightRecord, # ← 加上这个
+    ChallengeRecord, Mail, BossFightRecord,
+    BokaMonthState,
 )
 from cards_data import CARDS, CARD_BY_NAME, CARD_BY_ID
 from combos_data import COMBOS, SPECIAL_CARDS
@@ -92,6 +93,18 @@ BOSS_REWARD_RATIO = {
 
 BOSS_FIRST_REWARD_BASE = 5.0
 BOSS_FIRST_REWARD_STEP = 0.1
+
+# ========== Boka 月结算 ==========
+BOKA_AIR_WALL_CAP = 6000
+
+BOKA_MONTH_REWARD_BASE = 5.0
+BOKA_MONTH_REWARD_STEP = 0.1
+BOKA_MONTH_REWARD_RATIO = {
+    1: 1.00, 2: 0.80, 3: 0.72, 4: 0.66, 5: 0.60,
+    6: 0.55, 7: 0.50, 8: 0.46, 9: 0.42, 10: 0.38,
+    11: 0.35, 12: 0.32, 13: 0.29, 14: 0.27, 15: 0.25,
+    16: 0.23, 17: 0.21, 18: 0.19, 19: 0.17, 20: 0.15,
+}
 
 BOSS_BATTLE_DURATION_HOURS = 2
 BOSS_DAILY_LIMIT = 2
@@ -195,6 +208,131 @@ def get_current_season_start():
         prev_month_last = first_6 - timedelta(days=1)
         first_6 = prev_month_last.replace(day=1, hour=6, minute=0, second=0, microsecond=0)
     return first_6
+
+def get_boka_month_key(dt=None):
+    if dt is None:
+        dt = datetime.now()
+    first_6 = dt.replace(day=1, hour=6, minute=0, second=0, microsecond=0)
+    if dt < first_6:
+        prev_month_last = first_6 - timedelta(days=1)
+        first_6 = prev_month_last.replace(day=1, hour=6, minute=0, second=0, microsecond=0)
+    return f"{first_6.year}-{first_6.month:02d}"
+
+
+def payout_boka_month(month_key, month_count):
+    """月结算：按 User.score 排名发邮件、清空积分、记录冠军月份。"""
+    all_users = User.query.filter(~User.username.startswith('ai_')).order_by(User.score.desc()).all()
+    if not all_users:
+        return
+
+    first_reward = BOKA_MONTH_REWARD_BASE + max(0, month_count - 1) * BOKA_MONTH_REWARD_STEP
+    top_user = all_users[0] if all_users else None
+    top_name = (top_user.nickname or top_user.username) if top_user else "无"
+    top_score = top_user.score if top_user else 0
+    now = datetime.now()
+
+    participant_ids = set()
+    for idx, u in enumerate(all_users[:20], start=1):
+        if u.score <= 0:
+            continue
+        participant_ids.add(u.id)
+        ratio = BOKA_MONTH_REWARD_RATIO.get(idx, 0)
+        if ratio <= 0:
+            continue
+        gold = int(first_reward * ratio)
+        db.session.add(Mail(
+            user_id=u.id,
+            title=f"{month_key} Boka 月战报",
+            content=f"{month_key} 赛季结果：\n"
+                    f"全服第一名：{top_name}（{top_score} 积分）。\n"
+                    f"你排名第 {idx} 名，获得 {gold} 金币。",
+            gold=gold, materials=0,
+            is_read=False, is_claimed=False, created_at=now,
+        ))
+
+    for u in all_users[20:]:
+        if u.score <= 0:
+            continue
+        participant_ids.add(u.id)
+        db.session.add(Mail(
+            user_id=u.id,
+            title=f"{month_key} Boka 月战报",
+            content=f"{month_key} 赛季结果：\n"
+                    f"全服第一名：{top_name}（{top_score} 积分）。\n"
+                    f"你的积分：{u.score}，未进入前 20 名。",
+            gold=0, materials=0,
+            is_read=False, is_claimed=False, created_at=now,
+        ))
+
+    for u in all_users:
+        if u.id in participant_ids:
+            continue
+        db.session.add(Mail(
+            user_id=u.id,
+            title=f"{month_key} Boka 月战报",
+            content=f"{month_key} 赛季结果：\n"
+                    f"全服第一名：{top_name}（{top_score} 积分）。\n"
+                    f"你本月未参与 Boka。",
+            gold=0, materials=0,
+            is_read=False, is_claimed=False, created_at=now,
+        ))
+
+    if top_user and top_score > 0:
+        try:
+            champion_months = top_user.get_champion_months()
+            if not isinstance(champion_months, list):
+                champion_months = []
+            if month_key not in champion_months:
+                champion_months.append(month_key)
+                top_user.set_champion_months(champion_months)
+        except Exception as e:
+            print(f"⚠️ champion_months update failed: {e}", flush=True)
+
+    User.query.filter(~User.username.startswith('ai_')).update({"score": 0})
+    db.session.commit()
+
+
+def ensure_boka_month_settled():
+    """懒惰触发：跨月时结算上月，清空本月积分。"""
+    cur_month_key = get_boka_month_key()
+    state = BokaMonthState.query.first()
+    if state is None:
+        state = BokaMonthState(month_key=cur_month_key, month_count=0)
+        db.session.add(state)
+        db.session.commit()
+        return
+    if state.month_key == cur_month_key:
+        return
+
+    settled_key = state.month_key or cur_month_key
+    new_count = (state.month_count or 0) + 1
+    if settled_key and settled_key < cur_month_key:
+        try:
+            payout_boka_month(settled_key, new_count)
+        except Exception as e:
+            db.session.rollback()
+            print(f"⚠️ payout_boka_month failed: {e}", flush=True)
+            return
+    state.month_key = cur_month_key
+    state.month_count = new_count
+    db.session.commit()
+
+
+def ensure_world_boss_safe():
+    """safe 版本：抛异常时 rollback，避免 session 污染。"""
+    try:
+        ensure_world_boss()
+    except Exception as e:
+        db.session.rollback()
+        print(f"⚠️ ensure_world_boss failed: {e}", flush=True)
+
+
+def ensure_boka_month_settled_safe():
+    try:
+        ensure_boka_month_settled()
+    except Exception as e:
+        db.session.rollback()
+        print(f"⚠️ ensure_boka_month_settled failed: {e}", flush=True)
 
 def generate_weak_schedule():
     base = WEAK_ATTR_KEYS[:]
@@ -414,6 +552,9 @@ def login():
         user = User.query.filter_by(username=username).first()
         if user and user.check_password(password):
             login_user(user)
+            # ★ 登录后立即触发结算，邮件立即可见
+            ensure_world_boss_safe()
+            ensure_boka_month_settled_safe()
             return redirect(url_for('game'))
         return render_template('login.html', error='账号或密码错误')
     return render_template('login.html')
@@ -428,6 +569,9 @@ def logout():
 @app.route('/')
 @login_required
 def game():
+    # ★ 保险起见，主页也触发（防止 session 复用没走 login）
+    ensure_world_boss_safe()
+    ensure_boka_month_settled_safe()
     return render_template('game.html',
                            username=current_user.username,
                            nickname=current_user.nickname or current_user.username,
@@ -4454,10 +4598,12 @@ def cleanup_expired_mails(user):
     ).delete(synchronize_session=False)
     db.session.commit()
 
-
 @app.route('/mail/list')
 @login_required
 def mail_list():
+    # ★ 看邮件前也触发，确保新邮件已生成
+    ensure_world_boss_safe()
+    ensure_boka_month_settled_safe()
     cleanup_expired_mails(current_user)
     mails = Mail.query.filter_by(user_id=current_user.id).order_by(Mail.created_at.desc()).all()
     unclaimed = sum(1 for m in mails if not m.is_claimed)
