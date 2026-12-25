@@ -322,3 +322,9 @@ class BossFightRecord(db.Model):
     fought_at = db.Column(db.DateTime, index=True, nullable=True)
     week_num = db.Column(db.Integer, nullable=False)
     damage = db.Column(db.Integer, default=0)
+
+class BokaMonthState(db.Model):
+    __tablename__ = "boka_month_state"
+    id = db.Column(db.Integer, primary_key=True)
+    month_key = db.Column(db.String(7), default='')
+    month_count = db.Column(db.Integer, default=0)
