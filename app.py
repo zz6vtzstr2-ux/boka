@@ -3475,7 +3475,7 @@ def finish_boka_game(game, alive):
             new_score = old_score + change
             if u.max_score is None:
                 u.max_score = 0
-            floor = (u.max_score // 1000) * 1000
+            floor = min((u.max_score // 1000) * 1000, BOKA_AIR_WALL_CAP)
             if new_score < floor:
                 new_score = floor
             if new_score < 0:
