@@ -4674,42 +4674,75 @@ def mail_claim(mid):
     })
 
 # ========== 我的资料 ==========
-# ---- 辅助函数：计算所有数据（极速 SQL 版） ----
 def get_profile_stats(user):
     from sqlalchemy import func
-    
-    # ================= 1. 搏卡数据 =================
-    
-    # ★ 核心修复：直接读取 User 表的当前积分，确保与主页绝对一致
-    month_score = user.score or 0
 
-    # ★ 核心修复：只要打过牌（总场次 > 0），就参与排名。利用 User 表直接查，速度极快。
-    if (user.boka_total_games or 0) > 0:
-        month_rank = db.session.query(func.count(User.id)).filter(User.score > month_score).scalar() + 1
+    now = datetime.now()
+    season_start = get_current_season_start()
+    this_week = get_current_week_num()
+
+    # ================= 1. 搏卡数据（本月） =================
+    boka_games = db.session.query(func.count(BokaGameRecord.id)).filter(
+        BokaGameRecord.username == user.username,
+        BokaGameRecord.played_at >= season_start,
+    ).scalar() or 0
+
+    month_score = db.session.query(func.sum(BokaGameRecord.score_change)).filter(
+        BokaGameRecord.username == user.username,
+        BokaGameRecord.played_at >= season_start,
+    ).scalar() or 0
+
+    boka_avg = round(month_score / boka_games, 1) if boka_games > 0 else 0
+
+    if boka_games > 0:
+        # 本月积分排名
+        month_subq = db.session.query(
+            BokaGameRecord.username,
+            func.sum(BokaGameRecord.score_change).label('total')
+        ).filter(
+            BokaGameRecord.played_at >= season_start
+        ).group_by(BokaGameRecord.username).subquery()
+        month_rank = db.session.query(func.count()).select_from(month_subq).filter(
+            month_subq.c.total > month_score
+        ).scalar() + 1
+
+        # 本月场次排名
+        games_subq = db.session.query(
+            BokaGameRecord.username,
+            func.count(BokaGameRecord.id).label('cnt')
+        ).filter(
+            BokaGameRecord.played_at >= season_start
+        ).group_by(BokaGameRecord.username).subquery()
+        boka_games_rank = db.session.query(func.count()).select_from(games_subq).filter(
+            games_subq.c.cnt > boka_games
+        ).scalar() + 1
+
+        # 本月场均排名
+        avg_subq = db.session.query(
+            BokaGameRecord.username,
+            (func.sum(BokaGameRecord.score_change) * 1.0 / func.nullif(func.count(BokaGameRecord.id), 0)).label('avg')
+        ).filter(
+            BokaGameRecord.played_at >= season_start
+        ).group_by(BokaGameRecord.username).subquery()
+        boka_avg_rank = db.session.query(func.count()).select_from(avg_subq).filter(
+            avg_subq.c.avg > boka_avg
+        ).scalar() + 1
     else:
         month_rank = '--'
+        boka_games_rank = '--'
+        boka_avg_rank = '--'
 
-    # 历史最高
-    boka_best = user.boka_best_score or 0
-    boka_best_time = user.boka_best_time or ""
-    if month_score > boka_best:
-        boka_best = month_score
-        boka_best_time = "本月"
-    boka_best_rank = db.session.query(func.count(User.id)).filter(User.boka_best_score > boka_best).scalar() + 1
+    # 历史最高积分（= User.max_score）
+    boka_best = user.max_score or 0
+    if boka_best > 0:
+        boka_best_rank = db.session.query(func.count(User.id)).filter(
+            User.max_score > boka_best,
+            ~User.username.startswith('ai_'),
+        ).scalar() + 1
+    else:
+        boka_best_rank = '--'
 
-    # 场均得分 & 场次
-    boka_games = user.boka_total_games or 0
-    boka_sum = user.boka_total_score or 0
-    boka_avg = round(boka_sum / boka_games, 1) if boka_games else 0
-    
-    # 场次排名
-    boka_games_rank = db.session.query(func.count(User.id)).filter(User.boka_total_games > boka_games).scalar() + 1
-    # 场均排名 (利用 CASE WHEN 防止除以 0)
-    boka_avg_rank = db.session.query(func.count(User.id)).filter(
-        (User.boka_total_score * 1.0 / func.nullif(User.boka_total_games, 0)) > boka_avg
-    ).scalar() + 1 if boka_games > 0 else '--'
-
-    # ================= 2. 挑战数据 =================
+    # ================= 2. 挑战数据（累计，不变） =================
     chal_games = user.chal_total_games or 0
     chal_wins = user.chal_total_wins or 0
     chal_max_lv = user.chal_max_level or 0
@@ -4718,49 +4751,73 @@ def get_profile_stats(user):
     chal_lv_rank = db.session.query(func.count(User.id)).filter(User.chal_max_level > chal_max_lv).scalar() + 1
     chal_games_rank = db.session.query(func.count(User.id)).filter(User.chal_total_games > chal_games).scalar() + 1
     chal_wins_rank = db.session.query(func.count(User.id)).filter(User.chal_total_wins > chal_wins).scalar() + 1
-    # 胜率排名 (先比胜率，胜率一样比场次)
     chal_winrate_rank = db.session.query(func.count(User.id)).filter(
         (User.chal_total_wins * 1.0 / func.nullif(User.chal_total_games, 0)) > (chal_wins / chal_games if chal_games else 0)
     ).scalar() + 1 if chal_games > 0 else '--'
 
-    # ================= 3. Boss 数据 =================
-    this_week = get_current_week_num()
+    # ================= 3. Boss 数据（本周） =================
     week_damage = db.session.query(func.sum(BossFightRecord.damage)).filter(
-        BossFightRecord.user_id == user.id, BossFightRecord.week_num == this_week
+        BossFightRecord.user_id == user.id,
+        BossFightRecord.week_num == this_week,
     ).scalar() or 0
-    
-    # 本周伤害排名 (这里只查 BossFightRecord，利用刚加的索引，极快)
-    subq_week = db.session.query(
-        BossFightRecord.user_id, func.sum(BossFightRecord.damage).label('total')
-    ).filter(BossFightRecord.week_num == this_week).group_by(BossFightRecord.user_id).subquery()
-    week_rank = db.session.query(func.count(subq_week.c.user_id)).filter(subq_week.c.total > week_damage).scalar() + 1 if week_damage > 0 else '--'
 
-    boss_games = user.boss_total_games or 0
-    boss_sum = user.boss_total_damage or 0
-    boss_avg = round(boss_sum / boss_games, 1) if boss_games else 0
+    boss_games = db.session.query(func.count(BossFightRecord.id)).filter(
+        BossFightRecord.user_id == user.id,
+        BossFightRecord.week_num == this_week,
+    ).scalar() or 0
+
+    boss_avg = round(week_damage / boss_games, 1) if boss_games > 0 else 0
+
+    if week_damage > 0:
+        # 本周伤害排名
+        week_subq = db.session.query(
+            BossFightRecord.user_id,
+            func.sum(BossFightRecord.damage).label('total')
+        ).filter(
+            BossFightRecord.week_num == this_week
+        ).group_by(BossFightRecord.user_id).subquery()
+        week_rank = db.session.query(func.count()).select_from(week_subq).filter(
+            week_subq.c.total > week_damage
+        ).scalar() + 1
+
+        # 本周场均排名
+        week_avg_subq = db.session.query(
+            BossFightRecord.user_id,
+            (func.sum(BossFightRecord.damage) * 1.0 / func.nullif(func.count(BossFightRecord.id), 0)).label('avg')
+        ).filter(
+            BossFightRecord.week_num == this_week
+        ).group_by(BossFightRecord.user_id).subquery()
+        boss_avg_rank = db.session.query(func.count()).select_from(week_avg_subq).filter(
+            week_avg_subq.c.avg > boss_avg
+        ).scalar() + 1
+    else:
+        week_rank = '--'
+        boss_avg_rank = '--'
+
+    # 历史最高（单次最高伤害）
     boss_best = user.boss_max_damage or 0
-    boss_best_time = "本周" if week_damage > boss_best else ""
-
-    boss_games_rank = db.session.query(func.count(User.id)).filter(User.boss_total_games > boss_games).scalar() + 1
-    boss_avg_rank = db.session.query(func.count(User.id)).filter(
-        (User.boss_total_damage * 1.0 / func.nullif(User.boss_total_games, 0)) > boss_avg
-    ).scalar() + 1 if boss_games > 0 else '--'
-    boss_best_rank = db.session.query(func.count(User.id)).filter(User.boss_max_damage > boss_best).scalar() + 1
+    if boss_best > 0:
+        boss_best_rank = db.session.query(func.count(User.id)).filter(
+            User.boss_max_damage > boss_best,
+            ~User.username.startswith('ai_'),
+        ).scalar() + 1
+    else:
+        boss_best_rank = '--'
 
     return {
         "month_score": month_score, "month_rank": month_rank,
-        "boka_best": boka_best, "boka_best_time": boka_best_time, "boka_best_rank": boka_best_rank,
-        "boka_avg": boka_avg, "boka_avg_rank": boka_avg_rank, 
+        "boka_best": boka_best, "boka_best_rank": boka_best_rank,
+        "boka_avg": boka_avg, "boka_avg_rank": boka_avg_rank,
         "boka_games": boka_games, "boka_games_rank": boka_games_rank,
-        
+
         "chal_max_lv": chal_max_lv, "chal_lv_rank": chal_lv_rank,
         "chal_games": chal_games, "chal_games_rank": chal_games_rank,
         "chal_wins": chal_wins, "chal_wins_rank": chal_wins_rank,
         "chal_winrate": chal_winrate, "chal_winrate_rank": chal_winrate_rank,
-        
+
         "week_damage": week_damage, "week_rank": week_rank,
-        "boss_best": boss_best, "boss_best_time": boss_best_time, "boss_best_rank": boss_best_rank,
-        "boss_avg": boss_avg, "boss_avg_rank": boss_avg_rank
+        "boss_best": boss_best, "boss_best_rank": boss_best_rank,
+        "boss_avg": boss_avg, "boss_avg_rank": boss_avg_rank,
     }
 
 # ---- 主页看自己（全屏页面） ----
