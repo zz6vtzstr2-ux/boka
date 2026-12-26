@@ -4856,19 +4856,13 @@ def change_password():
     old = request.form.get('old_password', '')
     new = request.form.get('new_password', '')
     confirm = request.form.get('confirm_password', '')
-    trophies = current_user.get_champion_months()
-    stats = get_profile_stats(current_user)
-
     if not current_user.check_password(old):
-        return render_template('profile.html', error='当前密码错误',
-                               trophies=trophies, **stats)
+        return redirect(url_for('profile') + '?password_err=当前密码错误')
     if new != confirm:
-        return render_template('profile.html', error='两次密码不一致',
-                               trophies=trophies, **stats)
+        return redirect(url_for('profile') + '?password_err=两次密码不一致')
     current_user.set_password(new)
     db.session.commit()
-    return render_template('profile.html', error='密码修改成功',
-                           trophies=trophies, **stats)
+    return redirect(url_for('profile') + '?password_ok=1')
 
 @app.route('/upload_avatar', methods=['POST'])
 @login_required
