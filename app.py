@@ -516,15 +516,20 @@ def serve_card(name):
 @app.route('/static/avatars/<name>')
 def serve_avatar(name):
     base = os.path.join(app.static_folder, 'avatars')
-    for ext in ['.JPG', '.jpg', '.PNG', '.png']:
-        if name.lower().endswith(('.png', '.jpg')):
-            stem = name.rsplit('.', 1)[0]
-            path = os.path.join(base, stem + ext)
-        else:
-            path = os.path.join(base, name + ext)
+    # 带扩展名 → 精确匹配（避免旧 .JPG 抢新 .jpg）
+    if '.' in name and name.lower().endswith(('.png', '.jpg', '.jpeg')):
+        path = os.path.join(base, name)
+        if os.path.exists(path):
+            resp = make_response(send_from_directory(base, name))
+            resp.headers['Cache-Control'] = 'no-cache'
+            return resp
+        return "Not Found", 404
+    # 不带扩展名 → 按顺序找
+    for ext in ['.jpg', '.JPG', '.png', '.PNG', '.jpeg', '.JPEG']:
+        path = os.path.join(base, name + ext)
         if os.path.exists(path):
             resp = make_response(send_from_directory(base, os.path.basename(path)))
-            resp.headers['Cache-Control'] = 'public, max-age=60'
+            resp.headers['Cache-Control'] = 'no-cache'
             return resp
     return "Not Found", 404
 
@@ -4838,9 +4843,42 @@ def upload_avatar():
         print(f"⚠️ avatar upload failed: {e}", flush=True)
         return redirect(url_for('profile') + f'?avatar_err=处理失败：{str(e)[:60]}')
 
+    # 删除同名其他扩展名旧文件，避免 serve_avatar 优先匹配旧文件
+    for old_ext in ['.JPG', '.PNG', '.png', '.jpeg', '.JPEG', '.webp', '.WEBP']:
+        old_path = os.path.join(avatars_dir, f"{current_user.username}{old_ext}")
+        if os.path.exists(old_path):
+            try:
+                os.remove(old_path)
+            except Exception:
+                pass
+
+    current_user.last_avatar_change = datetime.now()
+    db.session.commit()
+    return redirect(url_for('profile') + '?avatar_ok=1') 
+    
     current_user.last_avatar_change = datetime.now()
     db.session.commit()
     return redirect(url_for('profile') + '?avatar_ok=1')
+
+@app.route('/cleanup_old_avatars')
+def cleanup_old_avatars():
+    base = os.path.join(app.static_folder, 'avatars')
+    if not os.path.exists(base):
+        return "avatars 目录不存在"
+    removed = []
+    for f in os.listdir(base):
+        name_no_ext, ext = os.path.splitext(f)
+        # 存在同名 .jpg 时删掉 .JPG/.PNG/.JPEG/.jpeg/.PNG 等大写或异名文件
+        if ext in ('.JPG', '.PNG', '.JPEG', '.jpeg', '.webp', '.WEBP'):
+            jpg_path = os.path.join(base, name_no_ext + '.jpg')
+            if os.path.exists(jpg_path):
+                try:
+                    os.remove(os.path.join(base, f))
+                    removed.append(f)
+                except Exception:
+                    pass
+    return f"清理 {len(removed)} 个旧文件: {removed}"
+
 # ========== 临时创建账号 ==========
 
 @app.route('/create_doudou')
