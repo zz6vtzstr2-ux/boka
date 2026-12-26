@@ -2,6 +2,10 @@
 import os
 import random
 import math
+import threading
+
+_boss_lock = threading.Lock()
+_boka_month_lock = threading.Lock()
 from datetime import datetime, timedelta, date
 from flask import Flask, render_template, request, jsonify, redirect, url_for, send_from_directory, make_response
 import time as _time
@@ -293,7 +297,11 @@ def payout_boka_month(month_key, month_count):
 
 
 def ensure_boka_month_settled():
-    """懒惰触发：跨月时结算上月，清空本月积分。"""
+    with _boka_month_lock:
+        return _ensure_boka_month_settled_body()
+
+
+def _ensure_boka_month_settled_body():
     cur_month_key = get_boka_month_key()
     state = BokaMonthState.query.first()
     if state is None:
@@ -354,6 +362,11 @@ def json_loads_safe(s):
         return []
 
 def ensure_world_boss():
+    with _boss_lock:
+        return _ensure_world_boss_body()
+
+
+def _ensure_world_boss_body():
     current_week = get_current_week_num()
     wb = WorldBoss.query.first()
     if wb is None:
