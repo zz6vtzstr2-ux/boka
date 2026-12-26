@@ -187,8 +187,6 @@
       <a href="/" class="back-btn">返回主页</a>
     </div>
 
-    {% if error %}<div class="panel"><p class="error">{{ error }}</p></div>{% endif %}
-
     <div class="panel">
       <div class="honor-header">
         <div class="panel-title">我的荣誉</div>
@@ -265,14 +263,28 @@
       document.getElementById('data-' + key).classList.add('active');
     }
   
-    // ★ 新增：头像上传结果提示
+    // 统一处理 avatar / password 的 query 参数提示
     (function() {
       const params = new URLSearchParams(window.location.search);
-      const err = params.get('avatar_err');
-      const ok = params.get('avatar_ok');
-      if (err || ok) {
-        const msg = err ? ('上传失败：' + err) : '头像已更换！';
-        const bg = err ? 'rgba(184,90,106,0.95)' : 'rgba(44,110,90,0.95)';
+      const avatarErr = params.get('avatar_err');
+      const avatarOk = params.get('avatar_ok');
+      const passwordErr = params.get('password_err');
+      const passwordOk = params.get('password_ok');
+      let msg = null, bg = null;
+      if (avatarErr) {
+        msg = '上传失败：' + avatarErr;
+        bg = 'rgba(184,90,106,0.95)';
+      } else if (avatarOk) {
+        msg = '头像已更换！';
+        bg = 'rgba(44,110,90,0.95)';
+      } else if (passwordErr) {
+        msg = '修改失败：' + passwordErr;
+        bg = 'rgba(184,90,106,0.95)';
+      } else if (passwordOk) {
+        msg = '密码已修改！';
+        bg = 'rgba(44,110,90,0.95)';
+      }
+      if (msg) {
         const div = document.createElement('div');
         div.textContent = msg;
         div.style.cssText = `
