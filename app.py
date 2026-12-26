@@ -516,19 +516,23 @@ def serve_card(name):
 @app.route('/static/avatars/<name>')
 def serve_avatar(name):
     base = os.path.join(app.static_folder, 'avatars')
-    # 带扩展名 → 精确匹配（避免旧 .JPG 抢新 .jpg）
+    candidates = []
     if '.' in name and name.lower().endswith(('.png', '.jpg', '.jpeg')):
-        path = os.path.join(base, name)
+        # 先精确匹配请求的扩展名，再 fallback 到其它常见扩展名
+        candidates.append(name)
+        stem = name.rsplit('.', 1)[0]
+        for ext in ['.jpg', '.JPG', '.png', '.PNG', '.jpeg', '.JPEG', '.webp', '.WEBP']:
+            p = stem + ext
+            if p != name:
+                candidates.append(p)
+    else:
+        # 不带扩展名 → 按顺序找
+        for ext in ['.jpg', '.JPG', '.png', '.PNG', '.jpeg', '.JPEG', '.webp', '.WEBP']:
+            candidates.append(name + ext)
+    for candidate in candidates:
+        path = os.path.join(base, candidate)
         if os.path.exists(path):
-            resp = make_response(send_from_directory(base, name))
-            resp.headers['Cache-Control'] = 'no-cache'
-            return resp
-        return "Not Found", 404
-    # 不带扩展名 → 按顺序找
-    for ext in ['.jpg', '.JPG', '.png', '.PNG', '.jpeg', '.JPEG']:
-        path = os.path.join(base, name + ext)
-        if os.path.exists(path):
-            resp = make_response(send_from_directory(base, os.path.basename(path)))
+            resp = make_response(send_from_directory(base, candidate))
             resp.headers['Cache-Control'] = 'no-cache'
             return resp
     return "Not Found", 404
