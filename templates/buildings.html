@@ -409,8 +409,8 @@
         </div>
         <span class="capsule">
           <span class="money-item"><span id="goldDisplay">{{ current_user.gold }}</span><span class="coin coin-gold"></span></span>
-          <span class="money-item">{{ current_user.silver }}<span class="coin coin-silver"></span></span>
-          <span class="money-item">{{ current_user.copper }}<span class="coin coin-copper"></span></span>
+          <span class="money-item"><span id="silverDisplay">{{ current_user.silver }}</span><span class="coin coin-silver"></span></span>
+          <span class="money-item"><span id="copperDisplay">{{ current_user.copper }}</span><span class="coin coin-copper"></span></span>
         </span>
         <span class="capsule" id="materialsDisplay">建材 {{ materials }}</span>
       </div>
@@ -517,7 +517,31 @@
       const res = await fetch('/collect_all', {method: 'POST'});
       const data = await res.json();
       showToast(data.gold, data.silver, data.copper);
-      location.reload();
+      if (data.total_gold === undefined) return;
+
+      // 更新钱币显示
+      const goldEl = document.getElementById('goldDisplay');
+      if (goldEl) goldEl.textContent = data.total_gold;
+      const silverEl = document.getElementById('silverDisplay');
+      if (silverEl) silverEl.textContent = data.total_silver;
+      const copperEl = document.getElementById('copperDisplay');
+      if (copperEl) copperEl.textContent = data.total_copper;
+
+      // 更新每个建筑的进度条
+      if (data.buildings) {
+        data.buildings.forEach(b => {
+          const bDiv = document.querySelector('.building.b' + b.bid);
+          if (!bDiv) return;
+          const progressFill = bDiv.querySelector('.progress-fill');
+          if (progressFill) progressFill.style.width = b.progress + '%';
+          const progressText = bDiv.querySelector('.progress-text');
+          if (progressText) {
+            const maxHoursMatch = progressText.textContent.match(/\/ (\d+) 小时/);
+            const maxHours = maxHoursMatch ? maxHoursMatch[1] : '8';
+            progressText.textContent = b.accumulated + ' / ' + maxHours + ' 小时';
+          }
+        });
+      }
     }
 
     function showToast(gold, silver, copper) {
@@ -644,8 +668,26 @@
     }
 
     function openPicker(bid, roleType) {
+      try {
+        sessionStorage.setItem('buildings_scrollY', String(window.scrollY));
+      } catch (e) {}
       window.location.href = '/buildings/picker/' + bid + '?role=' + roleType;
     }
+
+    // 从 picker 返回时恢复滚动位置
+    (function restoreScroll() {
+      try {
+        const y = sessionStorage.getItem('buildings_scrollY');
+        if (y !== null) {
+          sessionStorage.removeItem('buildings_scrollY');
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              window.scrollTo(0, parseInt(y, 10));
+            });
+          });
+        }
+      } catch (e) {}
+    })();
 
     function showProfileModal(username) {
       const iframe = document.getElementById('profileIframe');
