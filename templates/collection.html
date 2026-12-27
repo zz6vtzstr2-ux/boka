@@ -489,108 +489,137 @@
       }
       render();
     }
-    
+
+    function shouldShowCard(ownedCard) {
+      if (filterUpgrade || filterDonate) {
+        if (!ownedCard) return false;
+        if (filterUpgrade && !ownedCard.can_upgrade) return false;
+        if (filterDonate) {
+          if (ownedCard.class_owned) return false;
+          if (ownedCard.level > 1 && ownedCard.count <= 1) return false;
+          if (ownedCard.is_active) return false;
+        }
+      }
+      return true;
+    }
+
+    function buildSlotInner(ownedCard) {
+      if (!ownedCard) {
+        return `<div class="card-empty">待收集</div>`;
+      }
+      const c = ownedCard;
+      const borderColor = c.quality_color;
+      const starStr = '★'.repeat(c.star);
+      const canUp = c.can_upgrade;
+      const count = c.count;
+
+      const classOwned = c.class_owned;
+      const upgradedLast = c.level > 1 && count <= 1;
+      let donateBtnHtml;
+      if (classOwned || upgradedLast) {
+        donateBtnHtml = `<button disabled>捐献</button>`;
+      } else if (c.is_active) {
+        donateBtnHtml = `<button class="grayed" onclick="tryDonate(${c.id})">捐献</button>`;
+      } else {
+        donateBtnHtml = `<button onclick="tryDonate(${c.id})">捐献</button>`;
+      }
+
+      return `
+        <div style="position:relative;width:100%;max-width:180px;padding-top:12px;">
+          ${count > 1 ? `<div class="count-badge">×${count}</div>` : ''}
+          <div class="card-flip" onclick="flipCard(this)">
+            <div class="card-inner">
+              <div class="card-face card-front" style="border:4px double ${borderColor};">
+                <div class="img-wrap">
+                  <img loading="lazy" src="/static/cards/${c.name}.PNG" alt="${c.name}">
+                </div>
+                <div class="info-row">
+                  <div class="info-text">
+                    <div class="stars" style="color:${borderColor};">${starStr}</div>
+                    <span class="name">${c.nick}·${c.name}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="card-face card-back">
+                <div class="back-title">人物简介</div>
+                <div class="back-bio">${c.info || ''}</div>
+                <div class="attr-bars">
+                  <div class="attr-bar">
+                    <div class="label">统率</div>
+                    <div class="bar-wrap"><div class="bar b-lead" style="height:${(c.lead / maxAttrVal * 100).toFixed(1)}%"></div></div>
+                    <div class="value">${c.lead}</div>
+                  </div>
+                  <div class="attr-bar">
+                    <div class="label">武力</div>
+                    <div class="bar-wrap"><div class="bar b-might" style="height:${(c.might / maxAttrVal * 100).toFixed(1)}%"></div></div>
+                    <div class="value">${c.might}</div>
+                  </div>
+                  <div class="attr-bar">
+                    <div class="label">智力</div>
+                    <div class="bar-wrap"><div class="bar b-intel" style="height:${(c.intel / maxAttrVal * 100).toFixed(1)}%"></div></div>
+                    <div class="value">${c.intel}</div>
+                  </div>
+                  <div class="attr-bar">
+                    <div class="label">政治</div>
+                    <div class="bar-wrap"><div class="bar b-politics" style="height:${(c.politics / maxAttrVal * 100).toFixed(1)}%"></div></div>
+                    <div class="value">${c.politics}</div>
+                  </div>
+                  <div class="attr-bar">
+                    <div class="label">魅力</div>
+                    <div class="bar-wrap"><div class="bar b-charm" style="height:${(c.charm / maxAttrVal * 100).toFixed(1)}%"></div></div>
+                    <div class="value">${c.charm}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card-btns">
+          <button ${canUp ? '' : 'disabled'} onclick="upgrade(${c.id})">升星</button>
+          ${donateBtnHtml}
+        </div>
+      `;
+    }
+
     function render() {
       const grid = document.getElementById('grid');
       grid.innerHTML = '';
       allCards.forEach(c => {
         const ownedCard = owned.find(o => o.id === c.id);
-
-        // ★ 筛选逻辑
-        if (filterUpgrade || filterDonate) {
-          if (!ownedCard) return;  // 未收集 → 全部隐藏
-          if (filterUpgrade && !ownedCard.can_upgrade) return;
-          if (filterDonate) {
-            // 可捐献 = 非 class_owned + 非「升星后仅剩1张」+ 非出战中
-            if (ownedCard.class_owned) return;
-            if (ownedCard.level > 1 && ownedCard.count <= 1) return;
-            if (ownedCard.is_active) return;
-          }
-        }
-
+        if (!shouldShowCard(ownedCard)) return;
         const slot = document.createElement('div');
         slot.className = 'card-slot';
-
-        if (ownedCard) {
-          const borderColor = ownedCard.quality_color;
-          const starStr = '★'.repeat(ownedCard.star);
-          const canUp = ownedCard.can_upgrade;
-          const count = ownedCard.count;
-          const classOwned = ownedCard.class_owned;
-          const upgradedLast = ownedCard.level > 1 && count <= 1;
-          let donateBtnHtml;
-          if (classOwned || upgradedLast) {
-            donateBtnHtml = `<button disabled>捐献</button>`;
-          } else if (ownedCard.is_active) {
-            donateBtnHtml = `<button class="grayed" onclick="tryDonate(${c.id})">捐献</button>`;
-          } else {
-            donateBtnHtml = `<button onclick="tryDonate(${c.id})">捐献</button>`;
-          }
-          slot.innerHTML = `
-            <div style="position:relative;width:100%;max-width:180px;padding-top:12px;">
-              ${count > 1 ? `<div class="count-badge">×${count}</div>` : ''}
-              <div class="card-flip" onclick="flipCard(this)">
-                <div class="card-inner">
-                  <div class="card-face card-front" style="border:4px double ${borderColor};">
-                    <div class="img-wrap">
-                      <img loading="lazy" src="/static/cards/${c.name}.PNG" alt="${c.name}">
-                    </div>
-                    <div class="info-row">
-                      <div class="info-text">
-                        <div class="stars" style="color:${borderColor};">${starStr}</div>
-                        <span class="name">${c.nick}·${c.name}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="card-face card-back">
-                    <div class="back-title">人物简介</div>
-                    <div class="back-bio">${c.info || ''}</div>
-                    <div class="attr-bars">
-                      <div class="attr-bar">
-                        <div class="label">统率</div>
-                        <div class="bar-wrap"><div class="bar b-lead" style="height:${(ownedCard.lead / maxAttrVal * 100).toFixed(1)}%"></div></div>
-                        <div class="value">${ownedCard.lead}</div>
-                      </div>
-                      <div class="attr-bar">
-                        <div class="label">武力</div>
-                        <div class="bar-wrap"><div class="bar b-might" style="height:${(ownedCard.might / maxAttrVal * 100).toFixed(1)}%"></div></div>
-                        <div class="value">${ownedCard.might}</div>
-                      </div>
-                      <div class="attr-bar">
-                        <div class="label">智力</div>
-                        <div class="bar-wrap"><div class="bar b-intel" style="height:${(ownedCard.intel / maxAttrVal * 100).toFixed(1)}%"></div></div>
-                        <div class="value">${ownedCard.intel}</div>
-                      </div>
-                      <div class="attr-bar">
-                        <div class="label">政治</div>
-                        <div class="bar-wrap"><div class="bar b-politics" style="height:${(ownedCard.politics / maxAttrVal * 100).toFixed(1)}%"></div></div>
-                        <div class="value">${ownedCard.politics}</div>
-                      </div>
-                      <div class="attr-bar">
-                        <div class="label">魅力</div>
-                        <div class="bar-wrap"><div class="bar b-charm" style="height:${(ownedCard.charm / maxAttrVal * 100).toFixed(1)}%"></div></div>
-                        <div class="value">${ownedCard.charm}</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="card-btns">
-              <button ${canUp ? '' : 'disabled'} onclick="upgrade(${c.id})">升星</button>
-              ${donateBtnHtml}
-            </div>
-          `;
-        } else {
-          slot.innerHTML = `<div class="card-empty">待收集</div>`;
-        }
-
+        slot.dataset.cardId = c.id;
+        slot.innerHTML = buildSlotInner(ownedCard);
         grid.appendChild(slot);
       });
-
-      // ★ 筛选无结果时的空状态提示
       if (grid.children.length === 0) {
         grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: #aaa; padding: 40px 0; font-size: 15px;">没有符合条件的卡牌</div>';
+      }
+    }
+
+    function updateCardSlot(cardId, newOwned) {
+      const idx = owned.findIndex(o => o.id === cardId);
+      if (newOwned) {
+        if (idx >= 0) owned[idx] = newOwned;
+        else owned.push(newOwned);
+      } else {
+        if (idx >= 0) owned.splice(idx, 1);
+      }
+
+      const slot = document.querySelector(`.card-slot[data-card-id="${cardId}"]`);
+      if (shouldShowCard(newOwned)) {
+        if (slot) {
+          slot.innerHTML = buildSlotInner(newOwned);
+        } else {
+          render();
+        }
+      } else {
+        if (slot) slot.remove();
+        const grid = document.getElementById('grid');
+        if (grid.children.length === 0) {
+          grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: #aaa; padding: 40px 0; font-size: 15px;">没有符合条件的卡牌</div>';
+        }
       }
     }
 
@@ -614,7 +643,11 @@
       const data = await res.json();
       if (data.error) { showToast(data.error); return; }
       showToast('升星成功！Lv.' + data.new_level);
-      setTimeout(() => location.reload(), 600);
+      if (data.card) {
+        updateCardSlot(cardId, data.card);
+      } else {
+        setTimeout(() => location.reload(), 600);
+      }
     }
 
     let confirmResolver = null;
@@ -638,15 +671,6 @@
         const okBtn = document.getElementById('confirmOkBtn');
         okBtn.textContent = '确定';
         okBtn.classList.remove('confirm-danger');
-        document.getElementById('confirmModal').classList.add('active');
-        confirmMode = 'info';
-        confirmResolver = resolve;
-      });
-    }
-    function showInfo(msg) {
-      return new Promise(resolve => {
-        document.getElementById('confirmMsg').textContent = msg;
-        document.getElementById('confirmCancelBtn').style.display = 'none';
         document.getElementById('confirmModal').classList.add('active');
         confirmMode = 'info';
         confirmResolver = resolve;
@@ -690,7 +714,7 @@
       const data = await res.json();
       if (data.error) { showToast(data.error); return; }
       showToast('捐献成功，+1 金币');
-      setTimeout(() => location.reload(), 600);
+      updateCardSlot(cardId, data.card);
     }
 
     render();
