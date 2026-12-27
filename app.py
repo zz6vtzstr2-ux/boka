@@ -1103,12 +1103,16 @@ def upgrade_building():
     sec_deputies = current_user.get_secondary_deputies()
     coll = ensure_collection_migrated(current_user)
 
-    def calc_output_by_bid(b_id):
+    def calc_outputs_by_bid(b_id):
+        """返回 (main_display, sec_display, total_float)"""
         attr = ATTR_MAP.get(int(b_id))
         if not attr:
-            return 0
+            return (0, 0, 0.0)
         lvl = buildings_data.get(str(b_id), 0)
-        total = 0
+        main_val = 0.0
+        sec_val = 0.0
+        has_main = False
+        has_sec = False
         cid = building_cards.get(str(b_id))
         if cid:
             base = CARD_BY_ID.get(cid)
@@ -1119,7 +1123,8 @@ def upgrade_building():
                 bonus = lv - 1
                 for a in ("lead", "might", "intel", "politics", "charm"):
                     c2[a] = c2[a] + bonus
-                total += building_output(c2, attr, lvl)
+                main_val = building_output(c2, attr, lvl)
+                has_main = True
         sec_id = sec_deputies.get(str(b_id))
         if sec_id:
             base = CARD_BY_ID.get(sec_id)
@@ -1130,16 +1135,31 @@ def upgrade_building():
                 bonus = lv - 1
                 for a in ("lead", "might", "intel", "politics", "charm"):
                     c2[a] = c2[a] + bonus
-                total += building_output(c2, attr, lvl) * 0.5
-        return total
+                sec_val = building_output(c2, attr, lvl) * 0.5
+                has_sec = True
+        output = main_val + sec_val
+        total_display = int(round(output))
+        main_display = int(round(main_val)) if has_main else 0
+        if has_sec:
+            sec_display = total_display - main_display
+        else:
+            sec_display = 0
+            if has_main:
+                main_display = total_display
+        return (main_display, sec_display, output)
 
-    new_output = round(calc_output_by_bid(bid))
-    new_total_output = round(sum(calc_output_by_bid(k) for k in ATTR_MAP.keys()))
+    new_main_output, new_sec_output, new_output_float = calc_outputs_by_bid(bid)
+    new_output = int(round(new_output_float))
+    new_total_float = sum(calc_outputs_by_bid(k)[2] for k in ATTR_MAP.keys())
+    new_total_output = int(round(new_total_float))
+
     return jsonify({
         "success": True,
         "new_level": new_level,
         "new_materials": current_user.materials,
         "new_output": new_output,
+        "new_main_output": new_main_output,
+        "new_sec_output": new_sec_output,
         "new_total_output": new_total_output,
     })
 
