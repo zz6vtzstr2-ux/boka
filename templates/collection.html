@@ -478,7 +478,7 @@
 
     let filterUpgrade = false;
     let filterDonate = false;
-
+    let cardActionPending = false;
     function toggleFilter(type) {
       if (type === 'upgrade') {
         filterUpgrade = !filterUpgrade;
@@ -635,18 +635,24 @@
     }
 
     async function upgrade(cardId) {
-      const res = await fetch('/upgrade', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({card_id: cardId})
-      });
-      const data = await res.json();
-      if (data.error) { showToast(data.error); return; }
-      showToast('升星成功！Lv.' + data.new_level);
-      if (data.card) {
-        updateCardSlot(cardId, data.card);
-      } else {
-        setTimeout(() => location.reload(), 600);
+      if (cardActionPending) return;
+      cardActionPending = true;
+      try {
+        const res = await fetch('/upgrade', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({card_id: cardId})
+        });
+        const data = await res.json();
+        if (data.error) { showToast(data.error); return; }
+        showToast('升星成功！Lv.' + data.new_level);
+        if (data.card) {
+          updateCardSlot(cardId, data.card);
+        } else {
+          setTimeout(() => location.reload(), 600);
+        }
+      } finally {
+        cardActionPending = false;
       }
     }
 
@@ -689,32 +695,38 @@
     }
 
     async function tryDonate(cardId) {
-      const card = owned.find(o => o.id === cardId);
-      if (!card) return;
+      if (cardActionPending) return;
+      cardActionPending = true;
+      try {
+        const card = owned.find(o => o.id === cardId);
+        if (!card) return;
 
-      if (card.is_active) {
-        await showInfo('该卡正在出战中，无法捐献。\n请等收兵后再试。');
-        return;
-      }
-
-      if (card.count === 1) {
-        let msg = '你只有一张该卡，确认捐献？';
-        if (card.is_deployed) {
-          msg += '\n\n（该卡正派驻家园，捐出后将自动下阵）';
+        if (card.is_active) {
+          await showInfo('该卡正在出战中，无法捐献。\n请等收兵后再试。');
+          return;
         }
-        const ok = await showConfirm(msg);
-        if (!ok) return;
-      }
 
-      const res = await fetch('/donate', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({card_id: cardId})
-      });
-      const data = await res.json();
-      if (data.error) { showToast(data.error); return; }
-      showToast('捐献成功，+1 金币');
-      updateCardSlot(cardId, data.card);
+        if (card.count === 1) {
+          let msg = '你只有一张该卡，确认捐献？';
+          if (card.is_deployed) {
+            msg += '\n\n（该卡正派驻家园，捐出后将自动下阵）';
+          }
+          const ok = await showConfirm(msg);
+          if (!ok) return;
+        }
+
+        const res = await fetch('/donate', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({card_id: cardId})
+        });
+        const data = await res.json();
+        if (data.error) { showToast(data.error); return; }
+        showToast('捐献成功，+1 金币');
+        updateCardSlot(cardId, data.card);
+      } finally {
+        cardActionPending = false;
+      }
     }
 
     render();
