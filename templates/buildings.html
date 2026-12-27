@@ -480,10 +480,18 @@
       </div>
 
       <div class="btn-row">
-        <!-- 升级按钮占满整行 -->
-        <button class="btn" style="width: 100%;" onclick="upgradeBuilding({{ b.bid }})" {% if b.level >= 100 or materials < (b.level + 1) * 10 %}disabled{% endif %}>
-          {% if b.level >= 100 %}已满级{% else %}升级：{{ (b.level + 1) * 10 }} 建材{% endif %}
+        {% if b.level >= 100 %}
+        <button class="btn" style="width: 100%;" disabled>已满级</button>
+        {% else %}
+        {% set cost1 = (b.level + 1) * 10 %}
+        {% set cost10 = (b.level * 10 + 55) * 10 %}
+        <button class="btn" onclick="upgradeBuilding({{ b.bid }}, 1)" {% if materials < cost1 %}disabled{% endif %}>
+          升1级：{{ cost1 }}
         </button>
+        <button class="btn" onclick="upgradeBuilding({{ b.bid }}, 10)" {% if materials < cost10 or b.level + 10 > 100 %}disabled{% endif %}>
+          升10级：{{ cost10 }}
+        </button>
+        {% endif %}
       </div>
     </div>
     {% endfor %}
@@ -524,16 +532,34 @@
       setTimeout(() => toast.classList.remove('show'), 3000);
     }
 
-    async function upgradeBuilding(bid) {
+    function updateAllUpgradeButtons(materials) {
+      document.querySelectorAll('.building').forEach(bDiv => {
+        const titleEl = bDiv.querySelector('.building-title');
+        if (!titleEl) return;
+        const match = titleEl.textContent.match(/Lv\.(\d+)/);
+        if (!match) return;
+        const lvl = parseInt(match[1], 10);
+        if (lvl >= 100) return;
+        const btnRow = bDiv.querySelector('.btn-row');
+        if (!btnRow) return;
+        const btns = btnRow.querySelectorAll('.btn');
+        if (btns.length !== 2) return;
+        const cost1 = (lvl + 1) * 10;
+        const cost10 = (lvl * 10 + 55) * 10;
+        btns[0].disabled = materials < cost1;
+        btns[1].disabled = (materials < cost10) || (lvl + 10 > 100);
+      });
+    }
+
+    async function upgradeBuilding(bid, levels) {
       const res = await fetch('/upgrade_building', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({bid: bid})
+        body: JSON.stringify({bid: bid, levels: levels})
       });
       const data = await res.json();
       if (data.error) { showTextToast(data.error); return; }
 
-      // 局部更新 DOM，不 reload 整个页面
       const buildingDiv = document.querySelector('.building.b' + bid);
       if (!buildingDiv) { location.reload(); return; }
 
@@ -555,13 +581,23 @@
         outputEl.innerHTML = data.new_output + '<span class="coin coin-copper"></span> / 小时';
       }
 
-      // 4. 该建筑升级按钮文案（满级情况特殊）
-      const btnEl = buildingDiv.querySelector('.btn-row .btn');
-      if (btnEl) {
+      // 4. 该建筑的按钮（双按钮 or 满级单按钮）
+      const btnRow = buildingDiv.querySelector('.btn-row');
+      if (btnRow) {
         if (newLevel >= 100) {
-          btnEl.textContent = '已满级';
+          btnRow.innerHTML = '<button class="btn" style="width: 100%;" disabled>已满级</button>';
         } else {
-          btnEl.textContent = '升级：' + data.next_cost + ' 建材';
+          const btns = btnRow.querySelectorAll('.btn');
+          if (btns.length === 2) {
+            const cost1 = (newLevel + 1) * 10;
+            const cost10 = (newLevel * 10 + 55) * 10;
+            btns[0].textContent = '升1级：' + cost1;
+            btns[0].disabled = data.new_materials < cost1;
+            btns[0].onclick = () => upgradeBuilding(bid, 1);
+            btns[1].textContent = '升10级：' + cost10;
+            btns[1].disabled = (data.new_materials < cost10) || (newLevel + 10 > 100);
+            btns[1].onclick = () => upgradeBuilding(bid, 10);
+          }
         }
       }
 
@@ -575,18 +611,8 @@
         totalEl.innerHTML = data.new_total_output + '<span class="coin coin-copper"></span> / 小时';
       }
 
-      // 7. 所有建筑升级按钮的 disabled 状态（建材减少可能导致其他建筑不够升）
-      document.querySelectorAll('.building .btn-row .btn').forEach(btn => {
-        if (btn.textContent === '已满级') {
-          btn.disabled = true;
-          return;
-        }
-        const m = btn.textContent.match(/(\d+)/);
-        if (m) {
-          const cost = parseInt(m[1], 10);
-          btn.disabled = data.new_materials < cost;
-        }
-      });
+      // 7. 全局刷新其他建筑按钮状态
+      updateAllUpgradeButtons(data.new_materials);
     }
 
     function showTextToast(msg) {
