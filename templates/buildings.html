@@ -412,10 +412,10 @@
           <span class="money-item">{{ current_user.silver }}<span class="coin coin-silver"></span></span>
           <span class="money-item">{{ current_user.copper }}<span class="coin coin-copper"></span></span>
         </span>
-        <span class="capsule">建材 {{ materials }}</span>
+        <span class="capsule" id="materialsDisplay">建材 {{ materials }}</span>
       </div>
       <div class="output-row">
-        <span class="capsule">{{ total_output|round|int }}<span class="coin coin-copper"></span> / 小时</span>
+        <span class="capsule" id="totalOutputDisplay">{{ total_output|round|int }}<span class="coin coin-copper"></span> / 小时</span>
         <button class="collect-btn" onclick="collectAll()">一键领取</button>
       </div>
     </div>
@@ -532,7 +532,61 @@
       });
       const data = await res.json();
       if (data.error) { showTextToast(data.error); return; }
-      location.reload();
+
+      // 局部更新 DOM，不 reload 整个页面
+      const buildingDiv = document.querySelector('.building.b' + bid);
+      if (!buildingDiv) { location.reload(); return; }
+
+      const newLevel = data.new_level;
+
+      // 1. 标题 Lv.X
+      const titleEl = buildingDiv.querySelector('.building-title');
+      if (titleEl) {
+        titleEl.textContent = titleEl.textContent.replace(/Lv\.\d+/, 'Lv.' + newLevel);
+      }
+
+      // 2. 产量 %
+      const bonusEl = buildingDiv.querySelector('.building-bonus');
+      if (bonusEl) bonusEl.textContent = '产量 +' + newLevel + '%';
+
+      // 3. 该建筑小时产出
+      const outputEl = buildingDiv.querySelector('.building-output');
+      if (outputEl) {
+        outputEl.innerHTML = data.new_output + '<span class="coin coin-copper"></span> / 小时';
+      }
+
+      // 4. 该建筑升级按钮文案（满级情况特殊）
+      const btnEl = buildingDiv.querySelector('.btn-row .btn');
+      if (btnEl) {
+        if (newLevel >= 100) {
+          btnEl.textContent = '已满级';
+        } else {
+          btnEl.textContent = '升级：' + data.next_cost + ' 建材';
+        }
+      }
+
+      // 5. 建材显示
+      const matEl = document.getElementById('materialsDisplay');
+      if (matEl) matEl.textContent = '建材 ' + data.new_materials;
+
+      // 6. 总产出
+      const totalEl = document.getElementById('totalOutputDisplay');
+      if (totalEl) {
+        totalEl.innerHTML = data.new_total_output + '<span class="coin coin-copper"></span> / 小时';
+      }
+
+      // 7. 所有建筑升级按钮的 disabled 状态（建材减少可能导致其他建筑不够升）
+      document.querySelectorAll('.building .btn-row .btn').forEach(btn => {
+        if (btn.textContent === '已满级') {
+          btn.disabled = true;
+          return;
+        }
+        const m = btn.textContent.match(/(\d+)/);
+        if (m) {
+          const cost = parseInt(m[1], 10);
+          btn.disabled = data.new_materials < cost;
+        }
+      });
     }
 
     function showTextToast(msg) {
