@@ -977,11 +977,14 @@ def buildings_set_role():
     bid = str(request.json.get('bid'))
     card_id = request.json.get('card_id')
     role_type = request.json.get('role_type', 'main')
-    
+
+    # ★ 点确定 → 先执行一键领取（按旧派驻阵容结算）
+    gold, silver, copper = _do_collect_all(current_user)
+
     building_cards = current_user.get_building_cards()
     deputies = current_user.get_deputies()
     sec_deputies = current_user.get_secondary_deputies()
-    
+
     for b, cid in list(building_cards.items()):
         if cid == card_id: del building_cards[b]
     for b, cid in list(deputies.items()):
@@ -995,22 +998,24 @@ def buildings_set_role():
         deputies[bid] = card_id
     elif role_type == 'secondary':
         sec_deputies[bid] = card_id
-        
+
     current_user.set_building_cards(building_cards)
     current_user.set_deputies(deputies)
     current_user.set_secondary_deputies(sec_deputies)
     db.session.commit()
-    
-    return jsonify({"success": True})
 
-@app.route('/collect_all', methods=['POST'])
-@login_required
-def collect_all():
-    buildings_data = current_user.get_buildings()
-    building_cards = current_user.get_building_cards()
-    secondary_deputies = current_user.get_secondary_deputies()
-    coll = ensure_collection_migrated(current_user)
-    blc = current_user.get_building_last_collect()
+    return jsonify({
+        "success": True,
+        "collect": {"gold": gold, "silver": silver, "copper": copper}
+    })
+
+def _do_collect_all(user):
+    """核心领取逻辑：结算全部 5 个建筑。返回 (gold, silver, copper)。"""
+    buildings_data = user.get_buildings()
+    building_cards = user.get_building_cards()
+    secondary_deputies = user.get_secondary_deputies()
+    coll = ensure_collection_migrated(user)
+    blc = user.get_building_last_collect()
     now = datetime.now()
 
     def add_level_attrs(card, cid):
@@ -1028,13 +1033,16 @@ def collect_all():
         level = buildings_data.get(str(bid), 0)
         card_id = building_cards.get(str(bid))
         card = add_level_attrs(CARD_BY_ID.get(card_id), card_id) if card_id else None
-        if not card: continue
+        if not card:
+            blc[str(bid)] = now.isoformat()
+            continue
 
         sec_dep_id = secondary_deputies.get(str(bid))
         sec_dep_card = add_level_attrs(CARD_BY_ID.get(sec_dep_id), sec_dep_id) if sec_dep_id else None
 
         output = building_output(card, attr, level)
-        if sec_dep_card: output += building_output(sec_dep_card, attr, level) * 0.5
+        if sec_dep_card:
+            output += building_output(sec_dep_card, attr, level) * 0.5
 
         max_sec = (8 + (level // 10)) * 3600
         last_str = blc.get(str(bid))
@@ -1042,6 +1050,7 @@ def collect_all():
         delta_sec = min((now - last).total_seconds(), max_sec)
 
         if delta_sec < 36:
+            blc[str(bid)] = now.isoformat()
             continue
 
         copper_float = (delta_sec / 36.0) * (output / 100.0)
@@ -1053,13 +1062,43 @@ def collect_all():
             remain_sec = delta_sec - used_sec
             new_last = now - timedelta(seconds=max(0, remain_sec))
             blc[str(bid)] = new_last.isoformat()
+        else:
+            blc[str(bid)] = now.isoformat()
 
-    # 计算每个建筑新的进度（用于前端局部更新）
+    user.set_building_last_collect(blc)
+
+    if total_copper_int == 0:
+        db.session.commit()
+        return (0, 0, 0)
+
+    gold = total_copper_int // 10000
+    silver = (total_copper_int % 10000) // 100
+    copper = total_copper_int % 100
+
+    user.gold += gold
+    user.silver += silver
+    user.copper += copper
+    user.silver += user.copper // 100
+    user.copper = user.copper % 100
+    user.gold += user.silver // 100
+    user.silver = user.silver % 100
+
+    db.session.commit()
+    return (gold, silver, copper)
+
+@app.route('/collect_all', methods=['POST'])
+@login_required
+def collect_all():
+    gold, silver, copper = _do_collect_all(current_user)
+
+    buildings_data = current_user.get_buildings()
+    building_cards = current_user.get_building_cards()
+    blc = current_user.get_building_last_collect()
+    now = datetime.now()
     buildings_result = []
     for bid, attr in ATTR_MAP.items():
         level = buildings_data.get(str(bid), 0)
         card_id = building_cards.get(str(bid))
-        card = add_level_attrs(CARD_BY_ID.get(card_id), card_id) if card_id else None
         max_sec = (8 + (level // 10)) * 3600
         last_str = blc.get(str(bid))
         if last_str:
@@ -1070,33 +1109,8 @@ def collect_all():
         buildings_result.append({
             "bid": bid,
             "accumulated": round(delta_sec / 3600, 2),
-            "progress": (delta_sec / max_sec) * 100 if card else 0
+            "progress": (delta_sec / max_sec) * 100 if card_id else 0,
         })
-
-    if total_copper_int == 0:
-        return jsonify({
-            "gold": 0, "silver": 0, "copper": 0,
-            "total_gold": current_user.gold,
-            "total_silver": current_user.silver,
-            "total_copper": current_user.copper,
-            "buildings": buildings_result,
-        })
-
-    gold = total_copper_int // 10000
-    silver = (total_copper_int % 10000) // 100
-    copper = total_copper_int % 100
-
-    current_user.gold += gold
-    current_user.silver += silver
-    current_user.copper += copper
-
-    current_user.silver += current_user.copper // 100
-    current_user.copper = current_user.copper % 100
-    current_user.gold += current_user.silver // 100
-    current_user.silver = current_user.silver % 100
-
-    current_user.set_building_last_collect(blc)
-    db.session.commit()
 
     return jsonify({
         "gold": gold, "silver": silver, "copper": copper,
