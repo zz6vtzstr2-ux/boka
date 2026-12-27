@@ -1012,7 +1012,7 @@ def collect_all():
     coll = ensure_collection_migrated(current_user)
     blc = current_user.get_building_last_collect()
     now = datetime.now()
-    
+
     def add_level_attrs(card, cid):
         if not card: return None
         c2 = dict(card)
@@ -1021,58 +1021,90 @@ def collect_all():
         for attr in ("lead", "might", "intel", "politics", "charm"):
             c2[attr] = c2[attr] + bonus
         return c2
-    
+
     total_copper_int = 0
-    
+
     for bid, attr in ATTR_MAP.items():
         level = buildings_data.get(str(bid), 0)
         card_id = building_cards.get(str(bid))
         card = add_level_attrs(CARD_BY_ID.get(card_id), card_id) if card_id else None
         if not card: continue
-        
+
         sec_dep_id = secondary_deputies.get(str(bid))
         sec_dep_card = add_level_attrs(CARD_BY_ID.get(sec_dep_id), sec_dep_id) if sec_dep_id else None
-        
+
         output = building_output(card, attr, level)
         if sec_dep_card: output += building_output(sec_dep_card, attr, level) * 0.5
-        
+
         max_sec = (8 + (level // 10)) * 3600
         last_str = blc.get(str(bid))
         last = datetime.fromisoformat(last_str) if last_str else now
         delta_sec = min((now - last).total_seconds(), max_sec)
-        
+
         if delta_sec < 36:
             continue
-            
+
         copper_float = (delta_sec / 36.0) * (output / 100.0)
         copper_int = int(copper_float)
-        
+
         if copper_int > 0:
             total_copper_int += copper_int
             used_sec = copper_int * 36.0 / (output / 100.0)
             remain_sec = delta_sec - used_sec
             new_last = now - timedelta(seconds=max(0, remain_sec))
             blc[str(bid)] = new_last.isoformat()
-            
+
+    # 计算每个建筑新的进度（用于前端局部更新）
+    buildings_result = []
+    for bid, attr in ATTR_MAP.items():
+        level = buildings_data.get(str(bid), 0)
+        card_id = building_cards.get(str(bid))
+        card = add_level_attrs(CARD_BY_ID.get(card_id), card_id) if card_id else None
+        max_sec = (8 + (level // 10)) * 3600
+        last_str = blc.get(str(bid))
+        if last_str:
+            last = datetime.fromisoformat(last_str)
+            delta_sec = min((now - last).total_seconds(), max_sec)
+        else:
+            delta_sec = 0
+        buildings_result.append({
+            "bid": bid,
+            "accumulated": round(delta_sec / 3600, 2),
+            "progress": (delta_sec / max_sec) * 100 if card else 0
+        })
+
     if total_copper_int == 0:
-        return jsonify({"gold": 0, "silver": 0, "copper": 0})
-        
+        return jsonify({
+            "gold": 0, "silver": 0, "copper": 0,
+            "total_gold": current_user.gold,
+            "total_silver": current_user.silver,
+            "total_copper": current_user.copper,
+            "buildings": buildings_result,
+        })
+
     gold = total_copper_int // 10000
     silver = (total_copper_int % 10000) // 100
     copper = total_copper_int % 100
-    
+
     current_user.gold += gold
     current_user.silver += silver
     current_user.copper += copper
-    
+
     current_user.silver += current_user.copper // 100
     current_user.copper = current_user.copper % 100
     current_user.gold += current_user.silver // 100
     current_user.silver = current_user.silver % 100
-    
+
     current_user.set_building_last_collect(blc)
     db.session.commit()
-    return jsonify({"gold": gold, "silver": silver, "copper": copper})
+
+    return jsonify({
+        "gold": gold, "silver": silver, "copper": copper,
+        "total_gold": current_user.gold,
+        "total_silver": current_user.silver,
+        "total_copper": current_user.copper,
+        "buildings": buildings_result,
+    })
 
 @app.route('/upgrade_building', methods=['POST'])
 @login_required
