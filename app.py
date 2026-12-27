@@ -1087,9 +1087,57 @@ def upgrade_building():
         return jsonify({"error": "建材不足"}), 400
     current_user.materials -= cost
     buildings_data[bid] = level + 1
+    current_user.set_building_cards  # (不会真的调用，确保方法存在)
     current_user.set_buildings(buildings_data)
     db.session.commit()
-    return jsonify({"success": True, "new_level": level + 1})
+
+    new_level = level + 1
+    building_cards = current_user.get_building_cards()
+    sec_deputies = current_user.get_secondary_deputies()
+    coll = ensure_collection_migrated(current_user)
+
+    def calc_output_by_bid(b_id):
+        attr = ATTR_MAP.get(int(b_id))
+        if not attr:
+            return 0
+        lvl = buildings_data.get(str(b_id), 0)
+        total = 0
+        cid = building_cards.get(str(b_id))
+        if cid:
+            base = CARD_BY_ID.get(cid)
+            if base:
+                c2 = dict(base)
+                entry = coll.get(str(cid))
+                lv = entry.get("level", 1) if entry else 1
+                bonus = lv - 1
+                for a in ("lead", "might", "intel", "politics", "charm"):
+                    c2[a] = c2[a] + bonus
+                total += building_output(c2, attr, lvl)
+        sec_id = sec_deputies.get(str(b_id))
+        if sec_id:
+            base = CARD_BY_ID.get(sec_id)
+            if base:
+                c2 = dict(base)
+                entry = coll.get(str(sec_id))
+                lv = entry.get("level", 1) if entry else 1
+                bonus = lv - 1
+                for a in ("lead", "might", "intel", "politics", "charm"):
+                    c2[a] = c2[a] + bonus
+                total += building_output(c2, attr, lvl) * 0.5
+        return total
+
+    new_output = round(calc_output_by_bid(bid))
+    new_total_output = round(sum(calc_output_by_bid(k) for k in ATTR_MAP.keys()))
+    next_cost = (new_level + 1) * 10 if new_level < 100 else None
+
+    return jsonify({
+        "success": True,
+        "new_level": new_level,
+        "new_materials": current_user.materials,
+        "new_output": new_output,
+        "new_total_output": new_total_output,
+        "next_cost": next_cost,
+    })
 
 # ========== 挑战 ==========
 CHALLENGE_MAX_LEVEL = 800
