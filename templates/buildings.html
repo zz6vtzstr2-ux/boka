@@ -581,7 +581,28 @@
         outputEl.innerHTML = data.new_output + '<span class="coin coin-copper"></span> / 小时';
       }
 
-      // 4. 该建筑的按钮（双按钮 or 满级单按钮）
+      // ★ 4. 单英雄产出（主将 + 副将）
+      buildingDiv.querySelectorAll('.slot').forEach(slot => {
+        const outputTag = slot.querySelector('.output-tag');
+        if (!outputTag) return;
+        const roleTag = slot.querySelector('.role-tag');
+        let newVal = 0;
+        if (roleTag && roleTag.classList.contains('main')) {
+          newVal = data.new_main_output;
+        } else if (roleTag && roleTag.classList.contains('sub')) {
+          newVal = data.new_sec_output;
+        }
+        outputTag.innerHTML = newVal + '<span class="coin coin-copper"></span>/时';
+      });
+
+      // ★ 5. 进度条时间上限（max_hours = 8 + level // 10）
+      const progressTextEl = buildingDiv.querySelector('.progress-text');
+      if (progressTextEl) {
+        const newMaxHours = 8 + Math.floor(newLevel / 10);
+        progressTextEl.textContent = progressTextEl.textContent.replace(/\/ \d+ 小时/, '/ ' + newMaxHours + ' 小时');
+      }
+
+      // 6. 该建筑的按钮
       const btnRow = buildingDiv.querySelector('.btn-row');
       if (btnRow) {
         if (newLevel >= 100) {
@@ -601,17 +622,17 @@
         }
       }
 
-      // 5. 建材显示
+      // 7. 建材显示
       const matEl = document.getElementById('materialsDisplay');
       if (matEl) matEl.textContent = '建材 ' + data.new_materials;
 
-      // 6. 总产出
+      // 8. 总产出
       const totalEl = document.getElementById('totalOutputDisplay');
       if (totalEl) {
         totalEl.innerHTML = data.new_total_output + '<span class="coin coin-copper"></span> / 小时';
       }
 
-      // 7. 全局刷新其他建筑按钮状态
+      // 9. 全局刷新其他建筑按钮状态
       updateAllUpgradeButtons(data.new_materials);
     }
 
