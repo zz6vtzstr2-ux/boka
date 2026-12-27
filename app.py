@@ -1078,20 +1078,27 @@ def collect_all():
 @login_required
 def upgrade_building():
     bid = str(request.json.get('bid'))
+    levels = int(request.json.get('levels', 1))
+    if levels not in (1, 10):
+        return jsonify({"error": "无效的升级级数"}), 400
     buildings_data = current_user.get_buildings()
     level = buildings_data.get(bid, 0)
     if level >= 100:
         return jsonify({"error": "已满级"}), 400
-    cost = (level + 1) * 10
-    if current_user.materials < cost:
+    target_level = level + levels
+    if target_level > 100:
+        return jsonify({"error": "超出上限"}), 400
+
+    total_cost = sum((level + i) * 10 for i in range(1, levels + 1))
+    if current_user.materials < total_cost:
         return jsonify({"error": "建材不足"}), 400
-    current_user.materials -= cost
-    buildings_data[bid] = level + 1
-    current_user.set_building_cards  # (不会真的调用，确保方法存在)
+
+    current_user.materials -= total_cost
+    buildings_data[bid] = target_level
     current_user.set_buildings(buildings_data)
     db.session.commit()
 
-    new_level = level + 1
+    new_level = target_level
     building_cards = current_user.get_building_cards()
     sec_deputies = current_user.get_secondary_deputies()
     coll = ensure_collection_migrated(current_user)
@@ -1128,15 +1135,12 @@ def upgrade_building():
 
     new_output = round(calc_output_by_bid(bid))
     new_total_output = round(sum(calc_output_by_bid(k) for k in ATTR_MAP.keys()))
-    next_cost = (new_level + 1) * 10 if new_level < 100 else None
-
     return jsonify({
         "success": True,
         "new_level": new_level,
         "new_materials": current_user.materials,
         "new_output": new_output,
         "new_total_output": new_total_output,
-        "next_cost": next_cost,
     })
 
 # ========== 挑战 ==========
