@@ -331,6 +331,64 @@
     }
     .toast .money-item { display: flex; align-items: center; gap: 3px; }
     .toast .coin { width: 18px; height: 18px; }
+  
+    /* Profile iframe 弹窗 */
+    .profile-modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 500;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .profile-modal.active { display: flex; }
+    .profile-modal-inner {
+      background: #e8e0cc;
+      width: 95%;
+      max-width: 500px;
+      height: 85vh;
+      border-radius: 20px;
+      border: 4px double #f0e0a0;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+    }
+    .profile-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: #fffdf5;
+      border-bottom: 1px solid #d8d0bc;
+      z-index: 10;
+    }
+    .profile-modal-header h3 {
+      margin: 0;
+      color: #8a6d1f;
+      font-size: 22px;
+    }
+    .profile-modal-close {
+      background: #fce8ec;
+      color: #b85a6a;
+      border: 1px solid #e8c8d0;
+      padding: 8px 24px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .profile-modal iframe {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #e8e0cc;
+    }
+  
   </style>
 </head>
 <body>
@@ -345,10 +403,10 @@
 
     <div class="user-panel">
       <div class="user-row">
-        <a href="/profile" class="user-link">
+        <div class="user-link" onclick="showProfileModal('{{ current_user.username }}')" style="cursor:pointer;">
           <img src="/static/avatars/{{ current_user.username }}.jpg" alt="">
           <span class="nickname">{{ current_user.nickname or current_user.username }}</span>
-        </a>
+        </div>
         <span class="capsule">
           <span class="money-item"><span id="goldDisplay">{{ current_user.gold }}</span><span class="coin coin-gold"></span></span>
           <span class="money-item">{{ current_user.silver }}<span class="coin coin-silver"></span></span>
@@ -435,6 +493,17 @@
     <span id="toastText"></span>
   </div>
 
+  <!-- Player Profile iframe 弹窗 -->
+  <div class="profile-modal" id="profileModal" onclick="if(event.target===this)closeProfileModal()">
+    <div class="profile-modal-inner">
+      <div class="profile-modal-header">
+        <h3>玩家资料</h3>
+        <button class="profile-modal-close" onclick="closeProfileModal()">关闭</button>
+      </div>
+      <iframe id="profileIframe" src="" title="player profile"></iframe>
+    </div>
+  </div>
+  
   <script>
     async function collectAll() {
       const res = await fetch('/collect_all', {method: 'POST'});
@@ -476,6 +545,18 @@
     function openPicker(bid, roleType) {
       window.location.href = '/buildings/picker/' + bid + '?role=' + roleType;
     }
+
+    function showProfileModal(username) {
+      const iframe = document.getElementById('profileIframe');
+      iframe.src = 'about:blank';
+      setTimeout(() => { iframe.src = '/user/' + username; }, 10);
+      document.getElementById('profileModal').classList.add('active');
+    }
+    function closeProfileModal() {
+      document.getElementById('profileModal').classList.remove('active');
+      document.getElementById('profileIframe').src = 'about:blank';
+    }
+    
   </script>
 </body>
 </html>
