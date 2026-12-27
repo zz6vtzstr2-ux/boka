@@ -267,7 +267,28 @@
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
-  
+
+    .collect-toast {
+      position: fixed;
+      top: 40%; left: 50%;
+      transform: translate(-50%, -50%) scale(0.9);
+      background: rgba(44,110,90,0.95);
+      color: #fff;
+      padding: 14px 24px;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: bold;
+      opacity: 0;
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+      z-index: 9999;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    }
+    .collect-toast.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    
   </style>
 </head>
 <body>
@@ -381,17 +402,35 @@
         setTimeout(() => t.classList.remove('show'), 2000);
         return;
       }
-      
-      await fetch('/buildings/set_role', {
+
+      const res = await fetch('/buildings/set_role', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
-            bid: currentBid, 
+            bid: currentBid,
             card_id: selectedCard.id,
             role_type: roleType
         })
       });
-      window.location.href = '/buildings';
+      const data = await res.json();
+
+      const collect = data.collect;
+      const hasCollect = collect && (collect.gold > 0 || collect.silver > 0 || collect.copper > 0);
+
+      if (hasCollect) {
+        const toast = document.getElementById('collectToast');
+        let parts = [];
+        if (collect.gold > 0) parts.push(collect.gold + '金');
+        if (collect.silver > 0) parts.push(collect.silver + '银');
+        if (collect.copper > 0) parts.push(collect.copper + '铜');
+        toast.textContent = '已领取：' + parts.join(' ');
+        toast.classList.add('show');
+        setTimeout(() => {
+          window.location.href = '/buildings';
+        }, 1600);
+      } else {
+        window.location.href = '/buildings';
+      }
     }
 
     function cancelPick() {
@@ -402,6 +441,6 @@
   </script>
 
   <div class="toast" id="toast">请选择英雄</div>
-  
+  <div class="collect-toast" id="collectToast"></div>
 </body>
 </html>
