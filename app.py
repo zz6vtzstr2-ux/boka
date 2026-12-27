@@ -646,6 +646,49 @@ def draw_card_route():
     })
 
 # ========== 收藏 ==========
+def _get_collection_sets(user):
+    """返回 (class_ids, active_card_ids, deployed_card_ids)"""
+    class_ids = {r.card_id for r in ClassCollection.query.all()}
+    active_card_ids = set()
+    for ab in BossBattle.query.filter_by(user_id=user.id, finished=False).all():
+        for item in json_loads_safe(ab.card_ids):
+            try:
+                if isinstance(item, dict):
+                    active_card_ids.add(int(item["id"]))
+                else:
+                    active_card_ids.add(int(item))
+            except (ValueError, TypeError):
+                pass
+    deployed_card_ids = set()
+    for d in (user.get_building_cards(), user.get_deputies(), user.get_secondary_deputies()):
+        for v in d.values():
+            if v:
+                try:
+                    deployed_card_ids.add(int(v))
+                except (ValueError, TypeError):
+                    pass
+    return class_ids, active_card_ids, deployed_card_ids
+
+
+def _build_owned_card(card, entry, class_ids, active_card_ids, deployed_card_ids):
+    count = entry["count"]
+    level = entry["level"]
+    quality, star = level_to_quality_star(level)
+    c2 = dict(card)
+    bonus = level - 1
+    for attr in ("lead", "might", "intel", "politics", "charm"):
+        c2[attr] = c2[attr] + bonus
+    return {
+        **c2, "count": count, "level": level,
+        "quality": quality, "star": star,
+        "quality_color": QUALITY_COLORS[quality],
+        "upgrade_cost": level,
+        "can_upgrade": count > level and level < 25,
+        "class_owned": card["id"] in class_ids,
+        "is_active": card["id"] in active_card_ids,
+        "is_deployed": card["id"] in deployed_card_ids,
+    }
+
 @app.route('/collection')
 @login_required
 def collection():
@@ -759,7 +802,19 @@ def upgrade():
     entry["level"] += 1
     current_user.set_collection(coll)
     db.session.commit()
-    return jsonify({"success": True, "new_count": entry["count"], "new_level": entry["level"]})
+
+    card = CARD_BY_ID.get(int(card_id))
+    new_owned = None
+    if card:
+        class_ids, active_ids, deployed_ids = _get_collection_sets(current_user)
+        new_owned = _build_owned_card(card, entry, class_ids, active_ids, deployed_ids)
+
+    return jsonify({
+        "success": True,
+        "new_count": entry["count"],
+        "new_level": entry["level"],
+        "card": new_owned,
+    })
 
 @app.route('/donate', methods=['POST'])
 @login_required
@@ -769,7 +824,6 @@ def donate():
     if card_id not in coll or coll[card_id]["count"] < 1:
         return jsonify({"error": "没有这张卡"}), 400
 
-    # 出战中检查（兼容新旧快照格式）
     try:
         card_id_int = int(card_id)
     except (ValueError, TypeError):
@@ -804,7 +858,6 @@ def donate():
         del coll[card_id]
     current_user.set_collection(coll)
 
-    # 独苗捐献后自动下阵（从家园主/副/第二副将中移除）
     if is_last_copy:
         for getter, setter in (
             (current_user.get_building_cards, current_user.set_building_cards),
@@ -829,7 +882,19 @@ def donate():
     current_user.gold += 1
     db.session.commit()
     invalidate_class_count_cache()
-    return jsonify({"success": True, "gold": current_user.gold})
+
+    # 返回新卡片数据（卡消失则 null）
+    card = CARD_BY_ID.get(card_id_int)
+    new_owned = None
+    if card and card_id in coll and coll[card_id].get("count", 0) > 0:
+        class_ids, active_ids, deployed_ids = _get_collection_sets(current_user)
+        new_owned = _build_owned_card(card, coll[card_id], class_ids, active_ids, deployed_ids)
+
+    return jsonify({
+        "success": True,
+        "gold": current_user.gold,
+        "card": new_owned,
+    })
 
 # ========== 家园 ==========
 @app.route('/buildings')
