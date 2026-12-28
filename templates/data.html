@@ -343,10 +343,37 @@
       }
     }
 
+    function buildTr(r) {
+        const tr = document.createElement('tr');
+        tr.dataset.username = r.username;
+        const isAI = r.username.startsWith('ai_');
+        const avatarSrc = isAI ? `/static/cards/${r.nickname}.PNG` : `/static/avatars/${r.username}.jpg`;
+
+        const avatarHtml = isAI
+            ? `<img src="${avatarSrc}" onerror="this.remove()">`
+            : `<img src="${avatarSrc}" onclick="showProfile('${r.username}')" onerror="this.remove()">`;
+        const nameHtml = isAI
+            ? `<span class="name-text">${r.nickname}</span>`
+            : `<span class="name-text" onclick="showProfile('${r.username}')">${r.nickname}</span>`;
+
+        let tds = `<td class="sticky-col">${avatarHtml} ${nameHtml}</td>`;
+
+        if (mode === 'boka') {
+            tds += `<td class="val-col">${r.value > 0 ? '+' : ''}${r.value || 0}</td><td>${r.games || 0}</td>`;
+        } else if (mode === 'challenge') {
+            const wr = r.games ? ((r.wins / r.games) * 100).toFixed(1) + '%' : '0%';
+            tds += `<td class="val-col">${r.value || 0}</td><td>${wr}</td><td>${r.games || 0}</td>`;
+        } else if (mode === 'boss') {
+            tds += `<td class="val-col">${r.value || 0}</td><td>${r.games || 0}</td>`;
+        }
+
+        tr.innerHTML = tds;
+        return tr;
+    }
+
     function renderTable() {
         const body = document.getElementById('rankBody');
-        body.innerHTML = '';
-        
+
         if (rawData.length === 0) {
             body.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#aaa; padding:20px;">该时间段暂无数据</td></tr>';
             return;
@@ -367,32 +394,25 @@
             });
         }
 
-        sortedData.forEach((r) => {
-          const tr = document.createElement('tr');
-          const isAI = r.username.startsWith('ai_');
-          const avatarSrc = isAI ? `/static/cards/${r.nickname}.PNG` : `/static/avatars/${r.username}.jpg`;
-          
-          const avatarHtml = isAI 
-              ? `<img src="${avatarSrc}" onerror="this.remove()">`
-              : `<img src="${avatarSrc}" onclick="showProfile('${r.username}')" onerror="this.remove()">`;
-          const nameHtml = isAI 
-              ? `<span class="name-text">${r.nickname}</span>` 
-              : `<span class="name-text" onclick="showProfile('${r.username}')">${r.nickname}</span>`;
-
-          let tds = `<td class="sticky-col">${avatarHtml} ${nameHtml}</td>`;
-
-          if (mode === 'boka') {
-              tds += `<td class="val-col">${r.value > 0 ? '+' : ''}${r.value || 0}</td><td>${r.games || 0}</td>`;
-          } else if (mode === 'challenge') {
-              const wr = r.games ? ((r.wins / r.games) * 100).toFixed(1) + '%' : '0%';
-              tds += `<td class="val-col">${r.value || 0}</td><td>${wr}</td><td>${r.games || 0}</td>`;
-          } else if (mode === 'boss') {
-              tds += `<td class="val-col">${r.value || 0}</td><td>${r.games || 0}</td>`;
-          }
-
-          tr.innerHTML = tds;
-          body.appendChild(tr);
+        // 检查现有 DOM 是否匹配当前 rawData
+        const existingMap = new Map();
+        body.querySelectorAll('tr[data-username]').forEach(tr => {
+            existingMap.set(tr.dataset.username, tr);
         });
+        const needRebuild = existingMap.size !== sortedData.length
+            || sortedData.some(r => !existingMap.has(r.username));
+
+        if (needRebuild) {
+            // 首次 / mode 切换 / 筛选条件变化 → 重建
+            body.innerHTML = '';
+            sortedData.forEach(r => body.appendChild(buildTr(r)));
+        } else {
+            // 只排序 → 重排现有 tr（appendChild 移动节点，不重建 img）
+            sortedData.forEach(r => {
+                const tr = existingMap.get(r.username);
+                if (tr) body.appendChild(tr);
+            });
+        }
     }
 
     function showProfile(username) {
