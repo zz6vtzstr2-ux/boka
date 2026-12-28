@@ -2626,6 +2626,7 @@ def boka_rooms():
     rooms = BokaRoom.query.order_by(BokaRoom.created_at.desc()).all()
     result = []
     for r in rooms:
+        cleanup_expired_players(r)
         # ★ 核心：大厅显示按座位号排序
         players = BokaPlayer.query.filter_by(room_id=r.id).order_by(BokaPlayer.seat).all()
 
@@ -2731,7 +2732,9 @@ def boka_room(room_code):
     room = BokaRoom.query.filter_by(room_code=room_code).first()
     if not room:
         return redirect(url_for('boka'))
-        
+
+    cleanup_expired_players(room)
+
     me = BokaPlayer.query.filter_by(room_id=room.id, username=current_user.username).first()
     
     # 如果我不在这个房间的数据库里，立刻尝试加入
@@ -2810,6 +2813,8 @@ def boka_room_state(room_code):
     room = BokaRoom.query.filter_by(room_code=room_code).first()
     if not room:
         return jsonify({"error": "房间不存在"}), 404
+
+    cleanup_expired_players(room)
 
     # 1. 初始化/读取玩家缓存
     if room_code not in BOKA_ROOM_CACHE:
