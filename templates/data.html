@@ -191,8 +191,8 @@
   <script>
     let mode = 'boka';
     let rawData = []; 
-    let sortCol = 'value';
-    let sortAsc = false; 
+    let sortCol = null;
+    let sortAsc = false;  
 
     const yearSelect = document.getElementById('yearSelect');
     const monthSelect = document.getElementById('monthSelect');
@@ -207,20 +207,46 @@
         yearSelect.appendChild(opt);
     }
 
-    yearSelect.addEventListener('change', () => {
+    function rebuildMonthOptions() {
       const y = parseInt(yearSelect.value);
+      monthSelect.innerHTML = '<option value="all">全部月份</option>';
+      let startM = (y === 2026) ? 11 : 1;
+      let endM = (y === now.getFullYear()) ? now.getMonth() + 1 : 12;
+      for (let m = startM; m <= endM; m++) {
+          const opt = document.createElement('option');
+          opt.value = m; opt.textContent = m + '月';
+          monthSelect.appendChild(opt);
+      }
+    }
+
+    function rebuildWeekOptions() {
+      const y = parseInt(yearSelect.value);
+      const m = parseInt(monthSelect.value);
+      if (monthSelect.value === 'all') return;
+      weekSelect.innerHTML = '<option value="all">全月</option>';
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const mondays = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+          if (new Date(y, m - 1, d).getDay() === 1) mondays.push(d);
+      }
+      for (let w = 1; w <= mondays.length; w++) {
+          const startDay = mondays[w - 1];
+          const endDate = new Date(y, m - 1, startDay + 6);
+          const endMonth = endDate.getMonth() + 1;
+          const endDay = endDate.getDate();
+          const opt = document.createElement('option');
+          opt.value = w;
+          opt.textContent = `第${w}周（${m}.${String(startDay).padStart(2, '0')}-${endMonth}.${String(endDay).padStart(2, '0')}）`;
+          weekSelect.appendChild(opt);
+      }
+    }
+
+    yearSelect.addEventListener('change', () => {
       if (yearSelect.value === 'all') {
         monthSelect.value = 'all'; monthSelect.disabled = true;
         weekSelect.value = 'all'; weekSelect.disabled = true;
       } else {
-        monthSelect.innerHTML = '<option value="all">全部月份</option>';
-        let startM = (y === 2026) ? 11 : 1;
-        let endM = (y === now.getFullYear()) ? now.getMonth() + 1 : 12;
-        for (let m = startM; m <= endM; m++) {
-            const opt = document.createElement('option');
-            opt.value = m; opt.textContent = m + '月';
-            monthSelect.appendChild(opt);
-        }
+        rebuildMonthOptions();
         monthSelect.disabled = false;
         weekSelect.value = 'all'; weekSelect.disabled = true;
       }
@@ -228,24 +254,10 @@
     });
 
     monthSelect.addEventListener('change', () => {
-      const m = parseInt(monthSelect.value);
       if (monthSelect.value === 'all') {
         weekSelect.value = 'all'; weekSelect.disabled = true;
       } else {
-        weekSelect.innerHTML = '<option value="all">全月</option>';
-        const y = parseInt(yearSelect.value);
-        const daysInMonth = new Date(y, m, 0).getDate();
-        let weekCount = 0;
-        for (let d = 1; d <= daysInMonth; d++) {
-            if (new Date(y, m - 1, d).getDay() === 1) weekCount++;
-        }
-        if (new Date(y, m - 1, 1).getDay() !== 1) weekCount++;
-
-        for (let w = 1; w <= weekCount; w++) {
-            const opt = document.createElement('option');
-            opt.value = w; opt.textContent = '第 ' + w + ' 周';
-            weekSelect.appendChild(opt);
-        }
+        rebuildWeekOptions();
         weekSelect.disabled = false;
       }
       loadRank();
@@ -257,7 +269,7 @@
       mode = m;
       document.querySelectorAll('.data-tabs button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      sortCol = 'value';
+      sortCol = null;
       sortAsc = false;
       loadRank();
     }
@@ -273,7 +285,7 @@
                      <th onclick="sortData('winrate')" id="th-winrate">胜率</th>
                      <th onclick="sortData('games')" id="th-games">场次</th>`;
         } else if (mode === 'boss') {
-            html += `<th onclick="sortData('max_dmg')" id="th-max">最高伤害</th>
+            html += `<th onclick="sortData('value')" id="th-val">伤害</th>
                      <th onclick="sortData('games')" id="th-games">次数</th>`;
         }
         header.innerHTML = html;
@@ -295,7 +307,8 @@
         document.querySelectorAll('th').forEach(th => {
             th.classList.remove('sort-asc', 'sort-desc');
         });
-        const targetTh = document.getElementById('th-' + (sortCol === 'value' && mode === 'boss' ? 'max' : sortCol));
+        if (!sortCol) return;
+        const targetTh = document.getElementById('th-' + sortCol);
         if (targetTh) {
             targetTh.classList.add(sortAsc ? 'sort-asc' : 'sort-desc');
         }
@@ -340,17 +353,19 @@
         }
 
         let sortedData = [...rawData];
-        sortedData.sort((a, b) => {
-            let va = a[sortCol];
-            let vb = b[sortCol];
-            if (sortCol === 'winrate') {
-                va = a.games ? (a.wins / a.games) : 0;
-                vb = b.games ? (b.wins / b.games) : 0;
-            }
-            if (va === undefined) va = 0;
-            if (vb === undefined) vb = 0;
-            return sortAsc ? va - vb : vb - va;
-        });
+        if (sortCol) {
+            sortedData.sort((a, b) => {
+                let va = a[sortCol];
+                let vb = b[sortCol];
+                if (sortCol === 'winrate') {
+                    va = a.games ? (a.wins / a.games) : 0;
+                    vb = b.games ? (b.wins / b.games) : 0;
+                }
+                if (va === undefined) va = 0;
+                if (vb === undefined) vb = 0;
+                return sortAsc ? va - vb : vb - va;
+            });
+        }
 
         sortedData.forEach((r) => {
           const tr = document.createElement('tr');
@@ -372,7 +387,7 @@
               const wr = r.games ? ((r.wins / r.games) * 100).toFixed(1) + '%' : '0%';
               tds += `<td class="val-col">${r.value || 0}</td><td>${wr}</td><td>${r.games || 0}</td>`;
           } else if (mode === 'boss') {
-              tds += `<td class="val-col">${r.max_dmg || 0}</td><td>${r.games || 0}</td>`;
+              tds += `<td class="val-col">${r.value || 0}</td><td>${r.games || 0}</td>`;
           }
 
           tr.innerHTML = tds;
@@ -388,7 +403,14 @@
       document.getElementById('profileModal').style.display = 'flex';
     }
 
-    yearSelect.value = 'all';
+    // 默认：当前年、当前月、全月
+    yearSelect.value = now.getFullYear();
+    rebuildMonthOptions();
+    monthSelect.disabled = false;
+    monthSelect.value = now.getMonth() + 1;
+    rebuildWeekOptions();
+    weekSelect.disabled = false;
+    weekSelect.value = 'all';
     loadRank();
   </script>
 
