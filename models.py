@@ -220,6 +220,8 @@ class BokaRoom(db.Model):
     created_at = db.Column(db.DateTime, nullable=True)
     started_at = db.Column(db.DateTime, nullable=True)
     pool_capacity = db.Column(db.Integer, default=0)
+    last_activity_at = db.Column(db.DateTime, nullable=True)
+    all_ready_since = db.Column(db.DateTime, nullable=True)
 
 class BokaPlayer(db.Model):
     """搏卡房间成员"""
