@@ -2686,6 +2686,7 @@ def boka_create():
         max_players=final_max_players,
         created_at=datetime.now(),
         pool_capacity=pool_capacity,
+        last_activity_at=datetime.now(),
     )
     db.session.add(room)
     db.session.flush()
@@ -2759,6 +2760,8 @@ def boka_room(room_code):
         )
         db.session.add(me)
         current_user.boka_room_id = room.id
+        touch_room(room)
+        refresh_all_ready_since(room)
         db.session.commit()
         
         # ★ 核心修复：如果有旧的缓存，强制刷新它！
@@ -2779,6 +2782,7 @@ def boka_room(room_code):
     else:
         # 如果我已经在房间里，更新一下时间并保存
         me.status_changed_at = datetime.now()
+        touch_room(room)
         db.session.commit()
 
     players = BokaPlayer.query.filter_by(room_id=room.id).order_by(BokaPlayer.seat).all()
@@ -2932,6 +2936,8 @@ def boka_ready(room_code):
     if me_db:
         me_db.ready = new_ready
         me_db.status_changed_at = datetime.now()
+        touch_room(room)
+        refresh_all_ready_since(room)
         db.session.commit()
 
     return jsonify({
@@ -2992,6 +2998,8 @@ def boka_add_bot(room_code):
         is_ai=True,
     )
     db.session.add(p)
+    touch_room(room)
+    refresh_all_ready_since(room)
     db.session.commit()
 
     if room_code in BOKA_ROOM_CACHE:
@@ -3024,6 +3032,8 @@ def boka_kick(room_code, target_username):
     if u:
         u.boka_room_id = None
     db.session.delete(target)
+    touch_room(room)
+    refresh_all_ready_since(room)
     db.session.commit()
 
     if room_code in BOKA_ROOM_CACHE:
@@ -3117,6 +3127,7 @@ def boka_start(room_code):
             if ai_cards:
                 gp.ready_card = json_dumps_safe(ai_cards)
 
+    touch_room(room)
     db.session.commit()
     return jsonify({"success": True})
 
@@ -4044,6 +4055,7 @@ def boka_play(room_code):
     me.hand = json_dumps_safe([cid for cid in my_hand if cid not in card_ids])
     me.ready_card = json_dumps_safe(card_ids)
     me.locked = True
+    touch_room(room)
     db.session.commit()
 
     # 2. 统计
@@ -4119,6 +4131,7 @@ def boka_songjiang_draw(room_code):
     me.ready_card = json_dumps_safe(ready)
 
     game.card_pool = json_dumps_safe(pool)
+    touch_room(room)
     db.session.commit()
     return jsonify({"success": True, "picked_id": picked_id, "picked_level": picked_level})
 
@@ -4361,6 +4374,7 @@ def boka_surrender(room_code):
     me.hand = json_dumps_safe([])
     me.ready_card = json_dumps_safe([])
     me.locked = True
+    touch_room(room)
     db.session.commit()
 
     ai_usernames = {bp.username for bp in BokaPlayer.query.filter_by(room_id=room.id).all() if bp.is_ai}
@@ -4407,8 +4421,8 @@ def boka_toggle_auto(room_code):
     
     # 切换状态
     me.is_auto = not me.is_auto
+    touch_room(room)
     db.session.commit()
-    
     return jsonify({"success": True, "is_auto": me.is_auto})
 
 # ========== 世界 Boss ==========
