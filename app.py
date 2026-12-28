@@ -248,7 +248,7 @@ def payout_boka_month(month_key, month_count):
             user_id=u.id,
             title=f"{month_key} Boka 月战报",
             content=f"{month_key} 赛季结果：\n"
-                    f"全服第一名：{top_name}（{top_score} 积分）。\n"
+                    f"全服第1名：{top_name}（{top_score} 积分）。\n"
                     f"你排名第 {idx} 名，获得 {gold} 金币。",
             gold=gold, materials=0,
             is_read=False, is_claimed=False, created_at=now,
@@ -262,7 +262,7 @@ def payout_boka_month(month_key, month_count):
             user_id=u.id,
             title=f"{month_key} Boka 月战报",
             content=f"{month_key} 赛季结果：\n"
-                    f"全服第一名：{top_name}（{top_score} 积分）。\n"
+                    f"全服第1名：{top_name}（{top_score} 积分）。\n"
                     f"你的积分：{u.score}，未进入前 20 名。",
             gold=0, materials=0,
             is_read=False, is_claimed=False, created_at=now,
@@ -275,7 +275,7 @@ def payout_boka_month(month_key, month_count):
             user_id=u.id,
             title=f"{month_key} Boka 月战报",
             content=f"{month_key} 赛季结果：\n"
-                    f"全服第一名：{top_name}（{top_score} 积分）。\n"
+                    f"全服第1名：{top_name}（{top_score} 积分）。\n"
                     f"你本月未参与 Boka。",
             gold=0, materials=0,
             is_read=False, is_claimed=False, created_at=now,
@@ -449,7 +449,7 @@ def payout_for_week(week_num, killed):
                 user_id=r.user_id,
                 title=f"第 {week_num} 周 Boss 战报",
                 content=f"本周 Boss 战况：{battle_word}。\n"
-                        f"全服第一名：{top_name}（{top_damage} 伤害）。\n"
+                        f"全服第1名：{top_name}（{top_damage} 伤害）。\n"
                         f"你排名第 {idx} 名，获得 {gold} 金币。",
                 gold=gold,
                 materials=0,
@@ -463,7 +463,7 @@ def payout_for_week(week_num, killed):
                 user_id=r.user_id,
                 title=f"第 {week_num} 周 Boss 战报",
                 content=f"本周 Boss 战况：{battle_word}。\n"
-                        f"全服第一名：{top_name}（{top_damage} 伤害）。\n"
+                        f"全服第1名：{top_name}（{top_damage} 伤害）。\n"
                         f"你的伤害：{r.total_damage}，未进入前 20 名，无额外奖励。",
                 gold=0,
                 materials=0,
@@ -483,7 +483,7 @@ def payout_for_week(week_num, killed):
                 user_id=u.id,
                 title=f"第 {week_num} 周 Boss 战报",
                 content=f"本周 Boss 战况：{battle_word}。\n"
-                        f"全服第一名：{top_name}（{top_damage} 伤害）。\n"
+                        f"全服第1名：{top_name}（{top_damage} 伤害）。\n"
                         f"你本周未参与 Boss 战。",
                 gold=0,
                 materials=0,
