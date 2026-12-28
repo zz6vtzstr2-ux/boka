@@ -227,18 +227,150 @@
       document.getElementById('profileModal').style.display = 'flex';
     }
     
+    function buildRoomSignature(r) {
+      // 只取「影响显示」的字段拼签名
+      const playerSig = (r.players || []).map(p => `${p.username}:${p.status}:${p.is_owner ? 1 : 0}`).join(',');
+      return `${r.status}|${r.owner}|${playerSig}|${r.joined ? 1 : 0}`;
+    }
+
+    function buildRoomDiv(r) {
+      const div = document.createElement('div');
+      div.className = 'room-item';
+
+      const isPlaying = r.status === "游戏中";
+      const statusText = isPlaying ? "搏卡中" : "准备中";
+      const statusCls = isPlaying ? "status-playing" : "status-waiting";
+
+      let mainBtnText = "加入房间";
+      let mainBtnCls = "room-btn btn-green";
+      let mainBtnDisabled = false;
+      let jumpUrl = `/boka/room/${r.room_id}`;
+
+      let myGameStatus = null;
+      const meInRoom = (r.players || []).find(p => p.username === myUsername);
+      if (meInRoom) {
+          myGameStatus = meInRoom.status;
+      }
+
+      if (r.joined) {
+        const isSeated = (myGameStatus === "搏卡中" || myGameStatus === "已淘汰");
+        if (isPlaying && isSeated) {
+          mainBtnText = "返回卡桌";
+          mainBtnCls = "room-btn btn-green";
+          jumpUrl = `/boka/room/${r.room_id}/battle`;
+        } else {
+          mainBtnText = "返回房间";
+          mainBtnCls = "room-btn btn-green";
+          jumpUrl = `/boka/room/${r.room_id}`;
+        }
+      } else {
+        if (myCurrentStatus.isPlaying || myCurrentStatus.isEliminated) {
+          mainBtnText = "加入房间";
+          mainBtnCls = "room-btn";
+          mainBtnDisabled = true;
+        } else if (isPlaying) {
+          mainBtnText = "加入房间";
+          mainBtnCls = "room-btn btn-blue";
+          mainBtnDisabled = false;
+        } else {
+          mainBtnText = "加入房间";
+          if (myCurrentStatus.isReady) {
+            mainBtnCls = "room-btn";
+            mainBtnDisabled = true;
+          } else {
+            mainBtnCls = "room-btn btn-blue";
+            mainBtnDisabled = false;
+          }
+        }
+      }
+
+      const mainBtnHtml = `
+        <button class="${mainBtnCls}" ${mainBtnDisabled ? 'disabled' : ''} 
+                onclick="event.stopPropagation(); if(${!mainBtnDisabled}) window.location.href='${jumpUrl}'">
+          ${mainBtnText}
+        </button>
+      `;
+
+      let playersHtml = '';
+      (r.players || []).forEach(p => {
+        const isOwner = p.username === r.owner;
+        const isMe = p.username === myUsername;
+        const isAI = p.username.startsWith('ai_');
+
+        let spectateHtml = '';
+        if (!isMe) {
+          const iAmInGame = (myCurrentStatus.isPlaying || myCurrentStatus.isEliminated);
+          const targetInGame = (p.status === "搏卡中" || p.status === "已淘汰");
+          const canSpectate = targetInGame && !iAmInGame;
+          spectateHtml = `
+            <button class="spectate-btn" ${canSpectate ? '' : 'disabled'} 
+                    onclick="event.stopPropagation(); if(${canSpectate}) window.location.href='/boka/room/${r.room_id}/battle?spectate=${p.username}&from=lobby'">
+              观战
+            </button>
+          `;
+        }
+
+        const avatarSrc = isAI
+          ? `/static/cards/${p.name}.PNG`
+          : `/static/avatars/${p.username}.jpg`;
+
+        const avatarInner = `<div class="avatar-fallback small"><img src="${avatarSrc}" onerror="this.remove()" alt=""></div>`;
+        const nameInner = `${p.name}${isMe ? '<span class="me-tag">（我）</span>' : ''}${isOwner ? '<span class="owner-tag">房主</span>' : ''}`;
+
+        let playerLeftHtml;
+        if (!isAI) {
+          playerLeftHtml = `
+            <div class="room-player-left" style="cursor: pointer;" onclick="event.stopPropagation(); showProfile('${p.username}')">
+              ${avatarInner}
+              <div class="player-info-text">${nameInner}</div>
+            </div>
+          `;
+        } else {
+          playerLeftHtml = `
+            <div class="room-player-left">
+              ${avatarInner}
+              <div class="player-info-text">${nameInner}</div>
+            </div>
+          `;
+        }
+
+        playersHtml += `
+          <div class="room-player-row">
+            ${playerLeftHtml}
+            ${spectateHtml}
+          </div>
+        `;
+      });
+
+      div.innerHTML = `
+        <div class="room-header">
+          <div class="room-header-left">
+            <div class="room-code">${r.room_id}</div>
+            <div class="room-status-tag ${statusCls}">${statusText}</div>
+          </div>
+          <div class="room-actions">${mainBtnHtml}</div>
+        </div>
+        <div class="room-players">
+          ${playersHtml}
+        </div>
+      `;
+      return div;
+    }
+
     function renderRooms(rooms) {
       const el = document.getElementById('roomList');
       if (!rooms.length) {
         el.innerHTML = '<div class="rooms-empty">暂无房间，点上方按钮创建一个</div>';
         return;
       }
-      el.innerHTML = '';
 
-      // 找出我所在的房间和我自己的状态
+      // 移除空状态
+      const emptyEl = el.querySelector('.rooms-empty');
+      if (emptyEl) emptyEl.remove();
+
+      // 更新 myCurrentStatus（跟旧逻辑一致）
       const myRoom = rooms.find(room => room.joined);
       myCurrentStatus.roomId = myRoom ? myRoom.room_id : null;
-      
       if (myRoom) {
         const meInRoom = myRoom.players.find(p => p.username === myUsername);
         if (meInRoom) {
@@ -252,157 +384,47 @@
         myCurrentStatus.isEliminated = false;
       }
 
-      // 处理顶部“创建房间”按钮
+      // 更新创建房间按钮
       const createBtn = document.getElementById('createRoomBtn');
-      
-      // ★ 新增：判断我是不是房主
       let iAmOwner = false;
-      if (myRoom && myRoom.owner === myUsername) {
-          iAmOwner = true;
-      }
-
-      // ★ 核心修改：只有准备中、搏卡中、或者我是房主时，才置灰
+      if (myRoom && myRoom.owner === myUsername) iAmOwner = true;
       if (!CAN_CREATE || myCurrentStatus.isPlaying || myCurrentStatus.isReady || iAmOwner) {
         createBtn.disabled = true;
       } else {
         createBtn.disabled = false;
       }
 
+      // 现有房间 map
+      const existing = new Map();
+      el.querySelectorAll('.room-item[data-room-id]').forEach(div => {
+        existing.set(div.dataset.roomId, div);
+      });
+
+      // 删除已消失的房间
+      const newIds = new Set(rooms.map(r => r.room_id));
+      existing.forEach((div, id) => {
+        if (!newIds.has(id)) div.remove();
+      });
+
+      // 逐个房间：签名一致跳过，否则重建
       rooms.forEach(r => {
-        const div = document.createElement('div');
-        div.className = 'room-item';
-
-        const isPlaying = r.status === "游戏中";
-        const statusText = isPlaying ? "搏卡中" : "准备中";
-        const statusCls = isPlaying ? "status-playing" : "status-waiting";
-
-        // 1. 右上角主按钮逻辑
-        let mainBtnText = "加入房间";
-        let mainBtnCls = "room-btn btn-green"; 
-        let mainBtnDisabled = false;
-        let jumpUrl = `/boka/room/${r.room_id}`; // 默认跳房间
-
-        // ★ 核心修改：判断我在这局里是否有“座位”
-        let myGameStatus = null;
-        const meInRoom = (r.players || []).find(p => p.username === myUsername);
-        if (meInRoom) {
-            myGameStatus = meInRoom.status; // "搏卡中" 或 "已淘汰"
-        }
-
-        if (r.joined) {
-          // 核心修复：只有明确是“搏卡中”或“已淘汰”，才算在局内（有座位）
-          const isSeated = (myGameStatus === "搏卡中" || myGameStatus === "已淘汰");
-          
-          if (isPlaying && isSeated) {
-            mainBtnText = "返回卡桌";
-            mainBtnCls = "room-btn btn-green";
-            jumpUrl = `/boka/room/${r.room_id}/battle`; 
-          } else {
-            // 如果没座位（比如未准备/已准备），或者游戏没开始，就返回房间
-            mainBtnText = "返回房间";
-            mainBtnCls = "room-btn btn-green";
-            jumpUrl = `/boka/room/${r.room_id}`;
-          }
+        const sig = buildRoomSignature(r);
+        const old = existing.get(r.room_id);
+        if (old && old.dataset.signature === sig) return;  // ★ 核心：签名一致，跳过
+        const newDiv = buildRoomDiv(r);
+        newDiv.dataset.roomId = r.room_id;
+        newDiv.dataset.signature = sig;
+        if (old) {
+          old.replaceWith(newDiv);
         } else {
-          // ★ 核心修复：只要我处于“搏卡中”或“已淘汰”（正在局内），绝对不允许加入其他房间！
-          if (myCurrentStatus.isPlaying || myCurrentStatus.isEliminated) {
-            mainBtnText = "加入房间";
-            mainBtnCls = "room-btn"; 
-            mainBtnDisabled = true;
-          } else if (isPlaying) {
-            mainBtnText = "加入房间";
-            mainBtnCls = "room-btn btn-blue"; 
-            mainBtnDisabled = false;
-          } else {
-            mainBtnText = "加入房间";
-            if (myCurrentStatus.isReady) {
-              mainBtnCls = "room-btn"; 
-              mainBtnDisabled = true;
-            } else {
-              mainBtnCls = "room-btn btn-blue";
-              mainBtnDisabled = false;
-            }
-          }
+          el.appendChild(newDiv);
         }
+      });
 
-        const mainBtnHtml = `
-          <button class="${mainBtnCls}" ${mainBtnDisabled ? 'disabled' : ''} 
-                  onclick="event.stopPropagation(); if(${!mainBtnDisabled}) window.location.href='${jumpUrl}'">
-            ${mainBtnText}
-          </button>
-        `;
-
-        // 2. 玩家列表与右侧专属观战按钮
-        let playersHtml = '';
-        (r.players || []).forEach(p => {
-          const isOwner = p.username === r.owner;
-          const isMe = p.username === myUsername;
-          const isAI = p.username.startsWith('ai_');
-          
-          // 规则4：观战按钮（按玩家级 status 判定）
-          let spectateHtml = '';
-          if (!isMe) {
-            // 我是否“在局里”（搏卡中或已淘汰）→ 在局里就不能再观战别人
-            const iAmInGame = (myCurrentStatus.isPlaying || myCurrentStatus.isEliminated);
-            // 对方是否真的在局里（搏卡中或已淘汰）→ 中途进的“已准备/未准备”没有观战意义
-            const targetInGame = (p.status === "搏卡中" || p.status === "已淘汰");
-
-            const canSpectate = targetInGame && !iAmInGame;
-
-            spectateHtml = `
-              <button class="spectate-btn" ${canSpectate ? '' : 'disabled'} 
-                      onclick="event.stopPropagation(); if(${canSpectate}) window.location.href='/boka/room/${r.room_id}/battle?spectate=${p.username}&from=lobby'">
-                观战
-              </button>
-            `;
-          }
-
-          // ★ 核心：大厅里如果是 AI，也用立绘头像
-        const avatarSrc = isAI 
-            ? `/static/cards/${p.name}.PNG` 
-            : `/static/avatars/${p.username}.jpg`;
-
-        let playerLeftHtml = `
-          <div class="room-player-left">
-            <div class="avatar-fallback small"><img src="${avatarSrc}" onerror="this.remove()" alt=""></div>
-            <div class="player-info-text">
-              ${p.name}${isMe ? '<span class="me-tag">（我）</span>' : ''}${isOwner ? '<span class="owner-tag">房主</span>' : ''}
-            </div>
-          </div>
-        `;
-
-        if (!isAI) {
-            playerLeftHtml = `
-              <div class="room-player-left" style="cursor: pointer;" onclick="event.stopPropagation(); showProfile('${p.username}')">
-                <div class="avatar-fallback small"><img src="${avatarSrc}" onerror="this.remove()" alt=""></div>
-                <div class="player-info-text">
-                  ${p.name}${isMe ? '<span class="me-tag">（我）</span>' : ''}${isOwner ? '<span class="owner-tag">房主</span>' : ''}
-                </div>
-              </div>
-            `;
-        }
-
-          playersHtml += `
-            <div class="room-player-row">
-              ${playerLeftHtml}
-              ${spectateHtml}
-            </div>
-          `;
-        });
-
-        div.innerHTML = `
-          <div class="room-header">
-            <div class="room-header-left">
-              <div class="room-code">${r.room_id}</div>
-              <div class="room-status-tag ${statusCls}">${statusText}</div>
-            </div>
-            <div class="room-actions">${mainBtnHtml}</div>
-          </div>
-          <div class="room-players">
-            ${playersHtml}
-          </div>
-        `;
-        el.appendChild(div);
+      // 保持顺序（新数据顺序）
+      rooms.forEach(r => {
+        const div = el.querySelector(`.room-item[data-room-id="${r.room_id}"]`);
+        if (div) el.appendChild(div);
       });
     }
 
