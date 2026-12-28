@@ -5249,6 +5249,8 @@ with app.app_context():
         'CREATE INDEX IF NOT EXISTS ix_boss_fight_record_user_id ON boss_fight_record (user_id)',
         'ALTER TABLE "user" ADD COLUMN IF NOT EXISTS secondary_deputies TEXT DEFAULT \'{}\'',
         'ALTER TABLE "mail" ADD COLUMN IF NOT EXISTS materials INTEGER DEFAULT 0',
+        'ALTER TABLE "mail" ADD COLUMN IF NOT EXISTS silver INTEGER DEFAULT 0',
+        'ALTER TABLE "mail" ADD COLUMN IF NOT EXISTS copper INTEGER DEFAULT 0',
     ]
     if database_url.startswith('sqlite'):
         print("ℹ️ SQLite detected, skipping ALTER migration (db.create_all handles new columns)")
