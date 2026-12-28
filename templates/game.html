@@ -363,6 +363,53 @@
       cursor: not-allowed;
     }
 
+    /* 通用消息弹窗 */
+    .msg-modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 9999;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .msg-modal.active { display: flex; }
+    .msg-modal-inner {
+      background: #fffdf5;
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 360px;
+      width: 100%;
+      border: 4px double #f0e0a0;
+      text-align: center;
+    }
+    .msg-modal-inner .msg-text {
+      font-size: 15px;
+      color: #555;
+      line-height: 1.7;
+      margin-bottom: 20px;
+      white-space: pre-wrap;
+    }
+    .msg-modal-inner .msg-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: bold;
+      font-family: inherit;
+      letter-spacing: 2px;
+      cursor: pointer;
+      background: #5bb8e8;
+      color: #fff;
+      border: none;
+    }
+    .msg-modal-inner .msg-btn.error {
+      background: #fce8ec;
+      color: #b85a6a;
+      border: 1px solid #e8c8d0;
+    }
+    
     /* ===== ★ 电脑端专属紧凑布局 ===== */
     @media (min-width: 768px) {
       /* 1. 让顶部容器强制横向单行，去掉手机端的换行 */
@@ -470,7 +517,7 @@
           <button onclick="showLogoutConfirm()" class="link-btn" style="padding: 6px 16px; border-radius: 8px; font-size: 14px; background: #fce8ec; border: 1px solid #e8c8d0; color: #b85a6a; cursor: pointer; font-family: inherit;">退出登录</button>
 
           <span class="capsule capsule-money" style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 20px; font-size: 14px; font-weight: bold; background: #e8f0ec; border: 1px solid #c8d8d0;">
-            <span class="money-item" style="display: flex; align-items: center; gap: 3px;">{{ gold }}<span class="coin coin-gold" style="width: 14px; height: 14px; border-radius: 50%; display: inline-block;"></span></span>
+            <span class="money-item" style="display: flex; align-items: center; gap: 3px;"><span id="goldDisplay">{{ gold }}</span><span class="coin coin-gold" style="width: 14px; height: 14px; border-radius: 50%; display: inline-block;"></span></span>
             <span class="money-item" style="display: flex; align-items: center; gap: 3px;">{{ silver }}<span class="coin coin-silver" style="width: 14px; height: 14px; border-radius: 50%; display: inline-block;"></span></span>
             <span class="money-item" style="display: flex; align-items: center; gap: 3px;">{{ copper }}<span class="coin coin-copper" style="width: 14px; height: 14px; border-radius: 50%; display: inline-block;"></span></span>
           </span>
@@ -517,6 +564,14 @@
         <button onclick="closeLogoutConfirm()" style="flex:1; padding:12px; border-radius:12px; font-size:16px; font-weight:bold; font-family:inherit; background:#fff; color:#666; border:1px solid #d8d0bc; cursor:pointer;">取消</button>
         <button onclick="window.location.href='/logout'" style="flex:1; padding:12px; border-radius:12px; font-size:16px; font-weight:bold; font-family:inherit; background:#fce8ec; color:#b85a6a; border:1px solid #e8c8d0; cursor:pointer;">退出</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 通用消息弹窗 -->
+  <div class="msg-modal" id="msgModal" onclick="if(event.target===this)closeMsgModal()">
+    <div class="msg-modal-inner">
+      <div class="msg-text" id="msgText"></div>
+      <button class="msg-btn" id="msgBtn" onclick="closeMsgModal()">确定</button>
     </div>
   </div>
   
@@ -647,22 +702,40 @@
       }
     }
 
+    function showMsgModal(msg, isError) {
+      document.getElementById('msgText').textContent = msg;
+      const btn = document.getElementById('msgBtn');
+      btn.classList.toggle('error', !!isError);
+      document.getElementById('msgModal').classList.add('active');
+    }
+    function closeMsgModal() {
+      document.getElementById('msgModal').classList.remove('active');
+    }
+    
     async function claimMail(mid) {
       const res = await fetch('/mail/claim/' + mid, { method: 'POST' });
       const data = await res.json();
       if (data.error) {
-        alert(data.error);
+        showMsgModal(data.error, true);
         return;
       }
-      
-      let claimedText = [];
-      if(data.gold > 0) claimedText.push(data.gold + ' 金币');
-      if(data.materials > 0) claimedText.push(data.materials + ' 建材');
-      alert('领取成功，获得：' + (claimedText.length ? claimedText.join(' + ') : '奖励'));
-      
+
+      // 1. 更新主页金币显示
+      if (data.total_gold !== undefined) {
+        const goldEl = document.getElementById('goldDisplay');
+        if (goldEl) goldEl.textContent = data.total_gold;
+      }
+
+      // 2. 刷新邮件列表和详情
       await refreshMailBadge();
       await loadMailList();
       openMailDetail(mid);
+
+      // 3. 显示成功弹窗
+      let claimedText = [];
+      if (data.gold > 0) claimedText.push(data.gold + ' 金币');
+      if (data.materials > 0) claimedText.push(data.materials + ' 建材');
+      showMsgModal('领取成功，获得：' + (claimedText.length ? claimedText.join(' + ') : '奖励'), false);
     }
 
     // 页面加载时拉一次红点
