@@ -243,14 +243,15 @@ def payout_boka_month(month_key, month_count):
         ratio = BOKA_MONTH_REWARD_RATIO.get(idx, 0)
         if ratio <= 0:
             continue
-        gold = int(first_reward * ratio)
+        g, s, c = _split_gold_to_gs_copper(first_reward * ratio)
+        reward_str = _format_reward_str(g, s, c)
         db.session.add(Mail(
             user_id=u.id,
             title=f"{month_key} Boka 月战报",
             content=f"{month_key} 赛季结果：\n"
                     f"全服第1名：{top_name}（{top_score} 积分）。\n"
-                    f"你排名第 {idx} 名，获得 {gold} 金币。",
-            gold=gold, materials=0,
+                    f"你排名第 {idx} 名，获得 {reward_str}。",
+            gold=g, silver=s, copper=c, materials=0,
             is_read=False, is_claimed=False, created_at=now,
         ))
 
@@ -416,6 +417,22 @@ def get_today_weak_attr(wb):
     idx = datetime.now().weekday()
     return schedule[idx]
 
+def _split_gold_to_gs_copper(raw_gold):
+    """金币浮点数 → (gold, silver, copper) 三元组（精确到铜）。"""
+    copper_total = round(raw_gold * 10000)
+    gold = copper_total // 10000
+    silver = (copper_total % 10000) // 100
+    copper = copper_total % 100
+    return gold, silver, copper
+
+
+def _format_reward_str(gold, silver, copper):
+    parts = []
+    if gold > 0: parts.append(f"{gold} 金币")
+    if silver > 0: parts.append(f"{silver} 银币")
+    if copper > 0: parts.append(f"{copper} 铜币")
+    return " ".join(parts) if parts else "无奖励"
+
 def payout_for_week(week_num, killed):
     try:
         records = BossDamage.query.filter_by(week_num=week_num).all()
@@ -444,19 +461,22 @@ def payout_for_week(week_num, killed):
             ratio = BOSS_REWARD_RATIO.get(idx, 0)
             if ratio <= 0:
                 continue
-            gold = int(first_reward * ratio * multiplier)
-            db.session.add(Mail(
-                user_id=r.user_id,
-                title=f"第 {week_num} 周 Boss 战报",
-                content=f"本周 Boss 战况：{battle_word}。\n"
-                        f"全服第1名：{top_name}（{top_damage} 伤害）。\n"
-                        f"你排名第 {idx} 名，获得 {gold} 金币。",
-                gold=gold,
-                materials=0,
-                is_read=False,
-                is_claimed=False,
-                created_at=now,
-            ))
+        g, s, c = _split_gold_to_gs_copper(first_reward * ratio * multiplier)
+        reward_str = _format_reward_str(g, s, c)
+        db.session.add(Mail(
+            user_id=r.user_id,
+            title=f"第 {week_num} 周 Boss 战报",
+            content=f"本周 Boss 战况：{battle_word}。\n"
+                    f"全服第1名：{top_name}（{top_damage} 伤害）。\n"
+                    f"你排名第 {idx} 名，获得 {reward_str}。",
+            gold=g,
+            silver=s,
+            copper=c,
+            materials=0,
+            is_read=False,
+            is_claimed=False,
+            created_at=now,
+        ))
 
         for r in records[20:]:
             db.session.add(Mail(
@@ -4820,7 +4840,9 @@ def mail_list():
             "title": m.title,
             "content": m.content,
             "gold": m.gold,
-            "materials": m.materials, # ★ 新增
+            "silver": m.silver,
+            "copper": m.copper,
+            "materials": m.materials,
             "is_read": m.is_read,
             "is_claimed": m.is_claimed,
             "created_at": m.created_at.strftime("%Y-%m-%d %H:%M"),
@@ -4850,12 +4872,23 @@ def mail_claim(mid):
         return jsonify({"error": "已领取"}), 400
 
     gold = m.gold or 0
+    silver = m.silver or 0
+    copper = m.copper or 0
     materials = m.materials or 0
-    if gold <= 0 and materials <= 0:
+    if gold <= 0 and silver <= 0 and copper <= 0 and materials <= 0:
         return jsonify({"error": "该邮件无奖励"}), 400
 
     current_user.gold = (current_user.gold or 0) + gold
+    current_user.silver = (current_user.silver or 0) + silver
+    current_user.copper = (current_user.copper or 0) + copper
     current_user.materials = (current_user.materials or 0) + materials
+
+    # 进位整理
+    current_user.silver += current_user.copper // 100
+    current_user.copper = current_user.copper % 100
+    current_user.gold += current_user.silver // 100
+    current_user.silver = current_user.silver % 100
+
     m.is_claimed = True
     m.is_read = True
     m.claimed_at = datetime.now()
@@ -4863,9 +4896,10 @@ def mail_claim(mid):
 
     return jsonify({
         "success": True,
-        "gold": gold,
-        "materials": materials,
+        "gold": gold, "silver": silver, "copper": copper, "materials": materials,
         "total_gold": current_user.gold,
+        "total_silver": current_user.silver,
+        "total_copper": current_user.copper,
         "total_materials": current_user.materials,
     })
 
