@@ -2416,6 +2416,40 @@ def get_class_count():
         _CLASS_COUNT_CACHE_AT = now
     return _CLASS_COUNT_CACHE
 
+def touch_room(room):
+    """更新房间活跃时间（仅关键操作调用）"""
+    room.last_activity_at = datetime.now()
+
+
+def refresh_all_ready_since(room):
+    """重新计算「全员已准备」的起始时刻（等待状态才需要）"""
+    if room.status != "waiting":
+        room.all_ready_since = None
+        return
+    players = BokaPlayer.query.filter_by(room_id=room.id).all()
+    if len(players) >= 2 and all(p.ready for p in players):
+        if room.all_ready_since is None:
+            room.all_ready_since = datetime.now()
+    else:
+        room.all_ready_since = None
+
+
+def _dissolve_room(room):
+    """解散房间：删所有相关记录 + 清 boka_room_id + 清缓存（调用方负责 commit）"""
+    players = BokaPlayer.query.filter_by(room_id=room.id).all()
+    for p in players:
+        u = User.query.filter_by(username=p.username).first()
+        if u:
+            u.boka_room_id = None
+    games = BokaGame.query.filter_by(room_id=room.id).all()
+    for g in games:
+        BokaGamePlayer.query.filter_by(game_id=g.id).delete()
+        db.session.delete(g)
+    BokaPlayer.query.filter_by(room_id=room.id).delete()
+    code = room.room_code
+    db.session.delete(room)
+    BOKA_ROOM_CACHE.pop(code, None)
+
 def cleanup_expired_players(room):
     global _LAST_CLEANUP_AT
     import time
@@ -2428,28 +2462,78 @@ def cleanup_expired_players(room):
         return
     now = datetime.now()
     players = BokaPlayer.query.filter_by(room_id=room.id).all()
-    
+    real_players = [p for p in players if not p.is_ai]
+
+    # === 1. 踢出：普通玩家 5 分钟没准备 ===
     to_delete = []
-    for p in players:
-        if p.is_ai or p.status_changed_at is None:
+    for p in real_players:
+        if p.status_changed_at is None:
             continue
-        elapsed = (now - p.status_changed_at).total_seconds()
-        if p.ready and elapsed > 30 * 60:
+        if p.ready:
+            continue
+        if p.username == room.owner_username:
+            continue  # 房主单独处理
+        if (now - p.status_changed_at).total_seconds() > 5 * 60:
             to_delete.append(p)
-        elif (not p.ready) and elapsed > 2 * 60:
-            to_delete.append(p)
-            
-    if not to_delete:
+
+    if to_delete:
+        usernames = [p.username for p in to_delete]
+        users = User.query.filter(User.username.in_(usernames)).all()
+        for u in users:
+            u.boka_room_id = None
+        for p in to_delete:
+            db.session.delete(p)
+        db.session.flush()
+
+    # 刷新剩余玩家
+    remain_players = BokaPlayer.query.filter_by(room_id=room.id).all()
+    remain_real = [p for p in remain_players if not p.is_ai]
+
+    # === 2. 转移房主 ===
+    owner_p = next((p for p in remain_real if p.username == room.owner_username), None)
+    transfer_owner = False
+
+    # 2a. 房主未准备 5 分钟（且还有其他真人）
+    if len(remain_real) >= 2 and owner_p and not owner_p.ready and owner_p.status_changed_at:
+        if (now - owner_p.status_changed_at).total_seconds() > 5 * 60:
+            transfer_owner = True
+
+    # 2b. 全员已准备 5 分钟没开始（真人 ≥2）
+    if not transfer_owner and len(remain_real) >= 2 and len(remain_players) >= 2:
+        if all(p.ready for p in remain_players) and room.all_ready_since:
+            if (now - room.all_ready_since).total_seconds() > 5 * 60:
+                transfer_owner = True
+
+    if transfer_owner:
+        candidates = [p for p in remain_real if p.username != room.owner_username]
+        if candidates:
+            candidates.sort(key=lambda p: p.seat)
+            new_owner = candidates[0]
+            room.owner_username = new_owner.username
+
+            # 新房主重置计时（给 5 分钟宽限）
+            new_owner.status_changed_at = now
+            # 前房主降级，重置计时（给 5 分钟重新准备）
+            if owner_p:
+                owner_p.status_changed_at = now
+
+            # 重置 all_ready_since（给新房主 5 分钟开始）
+            room.all_ready_since = None
+            all_now = BokaPlayer.query.filter_by(room_id=room.id).all()
+            if len(all_now) >= 2 and all(p.ready for p in all_now):
+                room.all_ready_since = now
+        else:
+            _dissolve_room(room)
+            db.session.commit()
+            return
+
+    # === 3. 无真人 → 解散 ===
+    remain_real_count = BokaPlayer.query.filter_by(room_id=room.id, is_ai=False).count()
+    if remain_real_count == 0:
+        _dissolve_room(room)
+        db.session.commit()
         return
 
-    usernames = [p.username for p in to_delete]
-    users = User.query.filter(User.username.in_(usernames)).all()
-    for u in users:
-        u.boka_room_id = None
-        
-    for p in to_delete:
-        db.session.delete(p)
-        
     db.session.commit()
 
 def _build_room_state(room):
@@ -2477,11 +2561,31 @@ def _build_room_state(room):
     }
 
 # ========== 大厅 ==========
+def abort_zombie_rooms():
+    """清理 24 小时无活动的 playing 房间（强制解散，不计分）"""
+    try:
+        now = datetime.now()
+        cutoff = now - timedelta(hours=24)
+        zombies = BokaRoom.query.filter(
+            BokaRoom.status == "playing",
+            BokaRoom.last_activity_at != None,
+            BokaRoom.last_activity_at < cutoff,
+        ).all()
+        for room in zombies:
+            code = room.room_code
+            _dissolve_room(room)
+            print(f"⚠️ 强制解散僵尸房间 {code}", flush=True)
+        if zombies:
+            db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"⚠️ abort_zombie_rooms failed: {e}", flush=True)
 
 @app.route('/boka')
 @login_required
 def boka():
-    ensure_boka_month_settled()   # ← 确保这里也有
+    ensure_boka_month_settled()
+    abort_zombie_rooms()
     season_start = get_current_season_start()
     season_games = BokaGameRecord.query.filter(
         BokaGameRecord.username == current_user.username,
@@ -5262,6 +5366,8 @@ with app.app_context():
         'ALTER TABLE "boka_player" ADD COLUMN IF NOT EXISTS status_changed_at TIMESTAMP',
         'ALTER TABLE "boka_player" ADD COLUMN IF NOT EXISTS is_ai BOOLEAN DEFAULT FALSE',
         'ALTER TABLE "boka_room" ADD COLUMN IF NOT EXISTS pool_capacity INTEGER DEFAULT 0',
+        'ALTER TABLE "boka_room" ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMP',
+        'ALTER TABLE "boka_room" ADD COLUMN IF NOT EXISTS all_ready_since TIMESTAMP',
         'ALTER TABLE "boka_game" ADD COLUMN IF NOT EXISTS hand_count_snapshot TEXT DEFAULT \'{}\'',
         'ALTER TABLE "boka_game" ADD COLUMN IF NOT EXISTS round_resolved BOOLEAN DEFAULT FALSE',
         'ALTER TABLE "boka_game_player" ADD COLUMN IF NOT EXISTS beauty_used INTEGER DEFAULT 0',
