@@ -294,73 +294,95 @@
       document.getElementById('profileModal').style.display = 'flex';
     }
 
+    function buildPlayerSignature(p, owner, iAmPlaying) {
+      const isOwner = p.username === owner;
+      const isMe = p.username === MY_USERNAME;
+      return JSON.stringify({
+        u: p.username, n: p.nickname, r: p.ready, s: p.status,
+        o: isOwner, m: isMe, oo: IS_OWNER, op: iAmPlaying, ai: p.is_ai
+      });
+    }
+
+    function buildPlayerDiv(p, owner, iAmPlaying) {
+      const div = document.createElement('div');
+      div.className = 'player-item' + (p.username === MY_USERNAME ? ' is-me' : '');
+      const isOwner = p.username === owner;
+      const isMe = p.username === MY_USERNAME;
+
+      const avatarSrc = p.username.startsWith('ai_')
+        ? `/static/cards/${p.nickname}.PNG`
+        : `/static/avatars/${p.username}.jpg`;
+
+      let leftHtml = `
+        <div style="display:flex; align-items:center; gap:12px; cursor:pointer;" onclick="showProfile('${p.username}')">
+          <div class="avatar-fallback"><img src="${avatarSrc}" onerror="this.remove()" alt=""></div>
+          <div class="player-name">
+            ${p.nickname}${isMe ? '<span class="me-suffix">（我）</span>' : ''}
+            ${isOwner ? '<span class="tag tag-owner">房主</span>' : ''}
+            ${p.is_ai ? '<span class="tag tag-ai">AI</span>' : ''}
+          </div>
+        </div>
+      `;
+
+      let rightHtml = '';
+      if (isMe) {
+        if (p.ready) {
+          rightHtml = `<span class="tag tag-ready">已准备</span>`;
+        }
+      } else {
+        const targetInGame = (p.status === "搏卡中" || p.status === "已淘汰");
+        const canSpectate = targetInGame && !iAmPlaying;
+        if (targetInGame) {
+          rightHtml = `<button class="right-action-btn btn-spectate" ${canSpectate ? '' : 'disabled'} onclick="event.stopPropagation(); if(${canSpectate}) window.location.href='/boka/room/${ROOM_CODE}/battle?spectate=${p.username}&from=room'">观战</button>`;
+        } else if (p.is_ai) {
+          if (IS_OWNER) {
+            rightHtml = `<button class="right-action-btn btn-kick" onclick="event.stopPropagation();kickPlayer('${p.username}','${p.nickname}')">踢人</button>`;
+          }
+        } else if (p.ready) {
+          rightHtml = `<span class="tag tag-ready">已准备</span>`;
+        } else if (IS_OWNER) {
+          rightHtml = `<button class="right-action-btn btn-kick" onclick="event.stopPropagation();kickPlayer('${p.username}','${p.nickname}')">踢人</button>`;
+        }
+      }
+
+      div.innerHTML = `${leftHtml}<div style="flex:1;"></div><div style="flex-shrink:0;">${rightHtml}</div>`;
+      return div;
+    }
+
     function renderPlayers(players, owner) {
       const el = document.getElementById('playerList');
-      el.innerHTML = '';
-      
+
+      const meData = (lastStatus.players || []).find(x => x.username === MY_USERNAME);
+      const iAmPlaying = meData && (meData.status === "搏卡中");
+
+      const existing = new Map();
+      el.querySelectorAll('.player-item[data-username]').forEach(div => {
+        existing.set(div.dataset.username, div);
+      });
+
+      const newUsernames = new Set(players.map(p => p.username));
+      existing.forEach((div, username) => {
+        if (!newUsernames.has(username)) div.remove();
+      });
+
       players.forEach(p => {
-        const div = document.createElement('div');
-        div.className = 'player-item' + (p.username === MY_USERNAME ? ' is-me' : '');
-        const isOwner = p.username === owner;
-        const isMe = p.username === MY_USERNAME;
-
-        // ★ 如果是 AI，使用立绘头像
-        const avatarSrc = p.username.startsWith('ai_') 
-            ? `/static/cards/${p.nickname}.PNG` 
-            : `/static/avatars/${p.username}.jpg`;
-
-        let leftHtml = `
-          <div style="display:flex; align-items:center; gap:12px; cursor:pointer;" onclick="showProfile('${p.username}')">
-            <div class="avatar-fallback"><img src="${avatarSrc}" onerror="this.remove()" alt=""></div>
-            <div class="player-name">
-              ${p.nickname}${isMe ? '<span class="me-suffix">（我）</span>' : ''}
-              ${isOwner ? '<span class="tag tag-owner">房主</span>' : ''}
-              ${p.is_ai ? '<span class="tag tag-ai">AI</span>' : ''}
-            </div>
-          </div>
-        `;
-
-        let rightHtml = '';
-        if (isMe) {
-          // 自己：直接显示准备状态
-          if (p.ready) {
-            rightHtml = `<span class="tag tag-ready">已准备</span>`;
-          }
+        const sig = buildPlayerSignature(p, owner, iAmPlaying);
+        const old = existing.get(p.username);
+        if (old && old.dataset.signature === sig) return;  // 签名一致 → 跳过
+        const newDiv = buildPlayerDiv(p, owner, iAmPlaying);
+        newDiv.dataset.username = p.username;
+        newDiv.dataset.signature = sig;
+        if (old) {
+          old.replaceWith(newDiv);
         } else {
-          // 他人：按玩家级 status 做互斥三合一
-          const targetInGame = (p.status === "搏卡中" || p.status === "已淘汰");
-          const meData = (lastStatus.players || []).find(x => x.username === MY_USERNAME);
-          
-          // ★ 核心：只有“我正在搏卡中”时，才不能观战。
-          // “我”已淘汰、游荡、在别的房间，都不影响我观战。
-          const iAmPlaying = meData && (meData.status === "搏卡中");
-          
-          const canSpectate = targetInGame && !iAmPlaying;
-
-          if (targetInGame) {
-            // 局内人：一律显示观战按钮（我在局里则置灰）
-            rightHtml = `<button class="right-action-btn btn-spectate" ${canSpectate ? '' : 'disabled'} onclick="event.stopPropagation(); if(${canSpectate}) window.location.href='/boka/room/${ROOM_CODE}/battle?spectate=${p.username}&from=room'">观战</button>`;
-          } else if (p.is_ai) {
-            // ★ 核心：如果对方是 AI，且我是房主，就显示踢人；否则空置
-            if (IS_OWNER) {
-              rightHtml = `<button class="right-action-btn btn-kick" onclick="event.stopPropagation();kickPlayer('${p.username}','${p.nickname}')">踢人</button>`;
-            } else {
-              rightHtml = '';
-            }
-          } else if (p.ready) {
-            // 已准备：显示 tag（房主/非房主一致）
-            rightHtml = `<span class="tag tag-ready">已准备</span>`;
-          } else if (IS_OWNER) {
-            // 未准备且我是房主：踢人（我在局里也保留房主权）
-            rightHtml = `<button class="right-action-btn btn-kick" onclick="event.stopPropagation();kickPlayer('${p.username}','${p.nickname}')">踢人</button>`;
-          } else {
-            // 未准备且我不是房主：空置
-            rightHtml = '';
-          }
+          el.appendChild(newDiv);
         }
+      });
 
-        div.innerHTML = `${leftHtml}<div style="flex:1;"></div><div style="flex-shrink:0;">${rightHtml}</div>`;
-        el.appendChild(div);
+      // 保持顺序
+      players.forEach(p => {
+        const div = el.querySelector(`.player-item[data-username="${p.username}"]`);
+        if (div) el.appendChild(div);
       });
     }
 
