@@ -399,11 +399,15 @@
         }
       });
 
-      // 保持顺序
-      players.forEach(p => {
-        const div = el.querySelector(`.player-item[data-username="${p.username}"]`);
-        if (div) el.appendChild(div);
-      });
+      // 保持顺序：只在顺序真的变了才移动节点（避免视觉上"头像飘来飘去"）
+      const newOrder = players.map(p => p.username).join('|');
+      const currentOrder = Array.from(el.querySelectorAll('.player-item[data-username]')).map(d => d.dataset.username).join('|');
+      if (newOrder !== currentOrder) {
+        players.forEach(p => {
+          const div = el.querySelector(`.player-item[data-username="${p.username}"]`);
+          if (div) el.appendChild(div);
+        });
+      }
     }
 
     async function fetchState() {
