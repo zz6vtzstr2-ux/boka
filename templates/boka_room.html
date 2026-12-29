@@ -390,7 +390,14 @@
       try {
         const res = await fetch(`/boka/room/${ROOM_CODE}/state`);
         const data = await res.json();
-        if (data.error) return;
+        if (data.error) {
+          // 房间解散 / 被踢出 → 跳回大厅
+          if (data.error === '房间不存在' || data.error === '你已被移出房间') {
+            showToast(data.error);
+            setTimeout(() => { window.location.href = '/boka'; }, 1000);
+          }
+          return;
+        }
         
         lastStatus = data;
         
