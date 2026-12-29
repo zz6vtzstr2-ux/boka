@@ -2561,8 +2561,16 @@ def _build_room_state(room):
     }
 
 # ========== 大厅 ==========
+_LAST_ZOMBIE_ABORT_AT = 0
+
 def abort_zombie_rooms():
     """清理 6 小时无活动的 waiting / playing 房间（强制解散，不计分）"""
+    global _LAST_ZOMBIE_ABORT_AT
+    import time
+    now_ts = time.time()
+    if now_ts - _LAST_ZOMBIE_ABORT_AT < 60:
+        return
+    _LAST_ZOMBIE_ABORT_AT = now_ts
     try:
         now = datetime.now()
         cutoff = now - timedelta(hours=6)
@@ -2817,6 +2825,12 @@ def boka_room_state(room_code):
         return jsonify({"error": "房间不存在"}), 404
 
     cleanup_expired_players(room)
+    abort_zombie_rooms()
+
+    # 检查玩家是否还在房间（可能被 cleanup 踢了）
+    still_in_room = BokaPlayer.query.filter_by(room_id=room.id, username=current_user.username).first()
+    if not still_in_room:
+        return jsonify({"error": "你已被移出房间"}), 404
 
     # 1. 初始化/读取玩家缓存
     if room_code not in BOKA_ROOM_CACHE:
