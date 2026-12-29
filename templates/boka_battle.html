@@ -466,7 +466,7 @@
     const TIME_UPDATE = {{ BOKA_TIME_UPDATE | default(7.0) }};
 
     let songjiangShownForCurrentSelection = false;
-
+    window.resultRenderedRounds = window.resultRenderedRounds || new Set();
     function layoutPlayedCards(area) {
       if (!area) return;
       const cards = area.querySelectorAll('.hero-card');
@@ -506,6 +506,20 @@
       return div;
     }
 
+    function renderPlayerResultFromHistory(area, username, lastH, allLoser) {
+      area.innerHTML = '';
+      const play = (lastH.played || []).find(p => p.username === username);
+      if (!play || !play.card) {
+        area.appendChild(makeQmarkCard());
+        return;
+      }
+      const c = play.card;
+      const cards = (c.is_combo && c.cards) ? c.cards : [c];
+      const isWinner = (lastH.winners || []).includes(username);
+      const cls = allLoser ? 'loser' : (isWinner ? 'winner' : 'loser');
+      cards.forEach(subC => area.appendChild(makeHeroCard(subC, cls)));
+    }
+    
     function buildAreaSignature(data, username, renderPhase, lastRound, allLoser) {
       const pInfo = data.players_info ? data.players_info.find(x => x.username === username) : null;
       const playedObj = data.all_played ? data.all_played[username] : null;
@@ -521,8 +535,10 @@
       if (isDead && !isJustDeadRevealing) return `dead_${pInfo.rank}`;
 
       if (data.phase === 'selecting' && !locked) {
-        if ((data.history || []).length === 0) return 'idle';
-        return 'keep_result';
+        const lastH = data.history && data.history.length > 0 ? data.history[data.history.length - 1] : null;
+        if (!lastH || !lastH.round) return 'selecting_idle';
+        if (!window.resultRenderedRounds.has(lastH.round)) return `selecting_need_result_${lastH.round}`;
+        return `selecting_keep_${lastH.round}`;
       }
       if (renderPhase === 'qmark') return 'qmark';
       const cls = (renderPhase === 'result' && lastRound)
@@ -542,6 +558,11 @@
       const allLoser = data.all_loser || false;
       let lastRound = (data.history && data.history.length > 0) ? data.history[data.history.length - 1] : null;
       const currentRoundDraws = (data.history || []).filter(h => h.round === data.round_no && h.dim === 'draw');
+
+      // ★ result 阶段渲染成功 → 记入 Set（后续 selecting 阶段就知道"这轮渲染过了"）
+      if (renderPhase === 'result' && data.phase === 'revealing') {
+        window.resultRenderedRounds.add(data.round_no);
+      }
 
       // ================= 渲染对手 =================
       playersData.forEach(p => {
@@ -576,9 +597,20 @@
         }
 
         if (data.phase === 'selecting' && !locked) {
-          if ((data.history || []).length === 0) area.innerHTML = '';
-          return;
+          const lastH = data.history && data.history.length > 0 ? data.history[data.history.length - 1] : null;
+          if (!lastH || !lastH.round) {
+            area.innerHTML = '';
+            return;
+          }
+          if (!window.resultRenderedRounds.has(lastH.round)) {
+            // ★ 补渲染（卡顿跳过了 result 阶段）
+            window.resultRenderedRounds.add(lastH.round);
+            renderPlayerResultFromHistory(area, p.username, lastH, allLoser);
+            return;
+          }
+          return;  // 已渲染过 → 保留现有 DOM
         }
+
         area.innerHTML = '';
         if (renderPhase === 'qmark') {
           area.appendChild(makeQmarkCard());
@@ -606,7 +638,15 @@
         if (iAmDead && !iAmJustDeadRevealing) {
           myArea.innerHTML = `<div class="eliminated-stamp"><div style="font-size:18px;">已淘汰</div><div>第${meInfo.rank}名</div></div>`;
         } else if (data.phase === 'selecting' && !locked) {
-          if ((data.history || []).length === 0) myArea.innerHTML = '';
+          const lastH = data.history && data.history.length > 0 ? data.history[data.history.length - 1] : null;
+          if (!lastH || !lastH.round) {
+            myArea.innerHTML = '';
+          } else if (!window.resultRenderedRounds.has(lastH.round)) {
+            // ★ 补渲染
+            window.resultRenderedRounds.add(lastH.round);
+            renderPlayerResultFromHistory(myArea, myUsername, lastH, allLoser);
+          }
+          // else 已渲染过 → 保留
         } else {
           myArea.innerHTML = '';
           if (renderPhase === 'qmark') {
