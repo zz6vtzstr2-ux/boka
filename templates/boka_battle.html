@@ -538,7 +538,7 @@
         const lastH = data.history && data.history.length > 0 ? data.history[data.history.length - 1] : null;
         if (!lastH || !lastH.round) return 'selecting_idle';
         if (!window.resultRenderedRounds.has(lastH.round)) return `selecting_need_result_${lastH.round}`;
-        return `selecting_keep_${lastH.round}`;
+        return 'selecting_clear';
       }
       if (renderPhase === 'qmark') return 'qmark';
       const cls = (renderPhase === 'result' && lastRound)
@@ -603,12 +603,12 @@
             return;
           }
           if (!window.resultRenderedRounds.has(lastH.round)) {
-            // ★ 补渲染（卡顿跳过了 result 阶段）
             window.resultRenderedRounds.add(lastH.round);
             renderPlayerResultFromHistory(area, p.username, lastH, allLoser);
             return;
           }
-          return;  // 已渲染过 → 保留现有 DOM
+          area.innerHTML = '';
+          return;
         }
 
         area.innerHTML = '';
@@ -642,13 +642,12 @@
           if (!lastH || !lastH.round) {
             myArea.innerHTML = '';
           } else if (!window.resultRenderedRounds.has(lastH.round)) {
-            // ★ 补渲染
             window.resultRenderedRounds.add(lastH.round);
             renderPlayerResultFromHistory(myArea, myUsername, lastH, allLoser);
+          } else {
+            myArea.innerHTML = '';
           }
-          // else 已渲染过 → 保留
-        } else {
-          myArea.innerHTML = '';
+        }
           if (renderPhase === 'qmark') {
             myArea.appendChild(makeQmarkCard());
           } else {
@@ -684,19 +683,15 @@
         
         const div = makeHeroCard(c, extraCls);
         
-        // 只有没锁定时，才绑定点击事件
-        if (!locked) {
-          div.onclick = () => {
-            songjiangShownForCurrentSelection = false; 
-            const idx = myReady.findIndex(x => x.id === c.id);
-            if (idx >= 0) myReady.splice(idx, 1);
-            else myReady.push(c);
-            renderHand();
-            
-            updateComboInfo();
-            checkSongjiangTrigger();
-          };
-        }
+        div.onclick = () => {
+          songjiangShownForCurrentSelection = false;
+          const idx = myReady.findIndex(x => x.id === c.id);
+          if (idx >= 0) myReady.splice(idx, 1);
+          else myReady.push(c);
+          renderHand();
+          updateComboInfo();
+          checkSongjiangTrigger();
+        };
         handArea.appendChild(div);
       });
       document.getElementById('myHandCount').textContent = myHand.length;
@@ -714,7 +709,6 @@
 
     // ===== 本地组合校验（防止出非法组合） =====
     function updateComboInfo() {
-      if (locked) return;
       const infoEl = document.getElementById('comboInfo');
       if (!infoEl) return;
 
@@ -795,6 +789,7 @@
     }
     
     function checkSongjiangTrigger() {
+      if (locked) return;
       if (myReady.length !== 1) return;
       if (myReady[0].name !== '宋江') return;
       if (songjiangShownForCurrentSelection) return;
@@ -1150,13 +1145,25 @@
         }
 
         if (data.phase === 'selecting') {
-            if (lastRound !== data.round_no || myHand.length !== data.my_hand.length || locked) {
+            const meInfo = (data.players_info || []).find(x => x.is_me);
+            const backendLocked = meInfo && meInfo.locked;
+
+            if (lastRound !== data.round_no) {
+                // 新轮：reset
                 myHand = data.my_hand || [];
                 myReady = [];
-                locked = false;
+                locked = backendLocked;
                 renderHand();
                 updatePlayBtn();
                 lastRound = data.round_no;
+            } else {
+                // 同一轮：保持 locked 跟后端同步
+                locked = backendLocked;
+                if (myHand.length !== (data.my_hand || []).length) {
+                    myHand = data.my_hand || [];
+                }
+                renderHand();
+                updatePlayBtn();
             }
         }
 
@@ -1324,7 +1331,6 @@
       const el = document.getElementById('recordContent');
       if (!lastHistory || lastHistory.length === 0) { el.innerHTML = '暂无对局记录'; return; }
       let displayHistory = lastHistory;
-      if (currentPhase === 'revealing' && currentElapsed < TIME_RESOLVE) displayHistory = lastHistory.slice(0, -1);
       if (displayHistory.length === 0) { el.innerHTML = '暂无对局记录'; return; }
 
       const allUsernames = [...new Set(displayHistory.flatMap(h => h.played ? h.played.map(p => p.username) : [h.username]))];
@@ -1493,6 +1499,28 @@
     }
 
     // 在原本的 renderHand(); startPolling(); 之前调用
+    document.getElementById('myHandArea').addEventListener('click', (e) => {
+      if (e.target.id === 'myHandArea') {
+        if (myReady.length > 0) {
+          myReady = [];
+          renderHand();
+          updateComboInfo();
+          updatePlayBtn();
+        }
+      }
+    });
+
+    document.getElementById('play-myArea').addEventListener('click', (e) => {
+      if (e.target.id === 'play-myArea') {
+        if (myReady.length > 0) {
+          myReady = [];
+          renderHand();
+          updateComboInfo();
+          updatePlayBtn();
+        }
+      }
+    });
+
     initSpectatorUI(); 
     renderHand();
     startPolling();
