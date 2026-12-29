@@ -447,17 +447,15 @@
             }
             renderPlayers(data.players || [], data.owner);
         } else {
-            // 如果在锁定期内，只更新别人的状态，保住我自己的 UI 不被篡改
-            // 这里我们只渲染别人，把自己排除在外
-            const playersExceptMe = (data.players || []).filter(p => p.username !== MY_USERNAME);
-            const meData = (data.players || []).find(p => p.username === MY_USERNAME);
-            
-            // 强行把我的状态改成我刚才点击的状态，交给 renderPlayers 去画
-            if (meData) {
-                meData.ready = (document.getElementById('readyBtn').textContent.trim() === '取消准备');
-                playersExceptMe.push(meData);
-            }
-            renderPlayers(playersExceptMe, data.owner);
+            // 锁定期内：保持原顺序，只把我的 ready 用 UI 上刚点击的值覆盖（不用后端可能还没落库的值）
+            const myReadyFromUI = (document.getElementById('readyBtn').textContent.trim() === '取消准备');
+            const playersPreserveOrder = (data.players || []).map(p => {
+                if (p.username === MY_USERNAME) {
+                    return { ...p, ready: myReadyFromUI };
+                }
+                return p;
+            });
+            renderPlayers(playersPreserveOrder, data.owner);
         }
         
       } catch (e) { console.error(e); }
