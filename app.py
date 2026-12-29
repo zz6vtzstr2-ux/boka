@@ -2562,19 +2562,20 @@ def _build_room_state(room):
 
 # ========== 大厅 ==========
 def abort_zombie_rooms():
-    """清理 24 小时无活动的 playing 房间（强制解散，不计分）"""
+    """清理 6 小时无活动的 waiting / playing 房间（强制解散，不计分）"""
     try:
         now = datetime.now()
-        cutoff = now - timedelta(hours=24)
+        cutoff = now - timedelta(hours=6)
         zombies = BokaRoom.query.filter(
-            BokaRoom.status == "playing",
+            BokaRoom.status.in_(["waiting", "playing"]),
             BokaRoom.last_activity_at != None,
             BokaRoom.last_activity_at < cutoff,
         ).all()
         for room in zombies:
             code = room.room_code
+            status = room.status
             _dissolve_room(room)
-            print(f"⚠️ 强制解散僵尸房间 {code}", flush=True)
+            print(f"⚠️ 强制解散僵尸房间 {code}（{status}）", flush=True)
         if zombies:
             db.session.commit()
     except Exception as e:
@@ -2623,6 +2624,7 @@ def boka_reset_all():
 @app.route('/boka/rooms')
 @login_required
 def boka_rooms():
+    abort_zombie_rooms()
     rooms = BokaRoom.query.order_by(BokaRoom.created_at.desc()).all()
     result = []
     for r in rooms:
