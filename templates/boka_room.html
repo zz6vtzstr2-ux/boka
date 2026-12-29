@@ -208,15 +208,16 @@
       const isNowReady = (btn.textContent.trim() === '准备');
       btn.textContent = isNowReady ? '取消准备' : '准备';
       
-      // 3. 立刻改变我自己的状态标签（精准打击，不碰别人）
-      document.querySelectorAll('.player-item').forEach(item => {
-          if (item.innerHTML.includes('me-suffix')) {
-              const rightDiv = item.querySelector('.flex-shrink-0');
-              if (rightDiv) {
-                  rightDiv.innerHTML = isNowReady ? `<span class="tag tag-ready">已准备</span>` : '';
-              }
-          }
-      });
+      // 3. 立刻改变我自己的状态标签（只改 right-action-slot，不动头像）
+      const myItem = document.querySelector(`.player-item[data-username="${MY_USERNAME}"]`);
+      if (myItem) {
+        const rightDiv = myItem.querySelector('.right-action-slot');
+        if (rightDiv) {
+          const newRight = isNowReady ? `<span class="tag tag-ready">已准备</span>` : '';
+          rightDiv.innerHTML = newRight;
+          rightDiv.dataset.rightHtml = newRight;
+        }
+      }
 
       btn.disabled = true;
       try {
@@ -294,13 +295,39 @@
       document.getElementById('profileModal').style.display = 'flex';
     }
 
-    function buildPlayerSignature(p, owner, iAmPlaying) {
+    function buildPlayerSignature(p, owner) {
+      // 只含决定左侧的字段（头像/名字/房主/AI 标签）
       const isOwner = p.username === owner;
       const isMe = p.username === MY_USERNAME;
       return JSON.stringify({
-        u: p.username, n: p.nickname, r: p.ready, s: p.status,
-        o: isOwner, m: isMe, oo: IS_OWNER, op: iAmPlaying, ai: p.is_ai
+        u: p.username, n: p.nickname,
+        o: isOwner, m: isMe, ai: p.is_ai
       });
+    }
+
+    function buildPlayerRightHtml(p, owner, iAmPlaying) {
+      const isMe = p.username === MY_USERNAME;
+      if (isMe) {
+        return p.ready ? `<span class="tag tag-ready">已准备</span>` : '';
+      }
+      const targetInGame = (p.status === "搏卡中" || p.status === "已淘汰");
+      const canSpectate = targetInGame && !iAmPlaying;
+      if (targetInGame) {
+        return `<button class="right-action-btn btn-spectate" ${canSpectate ? '' : 'disabled'} onclick="event.stopPropagation(); if(${canSpectate}) window.location.href='/boka/room/${ROOM_CODE}/battle?spectate=${p.username}&from=room'">观战</button>`;
+      }
+      if (p.is_ai) {
+        if (IS_OWNER) {
+          return `<button class="right-action-btn btn-kick" onclick="event.stopPropagation();kickPlayer('${p.username}','${p.nickname}')">踢人</button>`;
+        }
+        return '';
+      }
+      if (p.ready) {
+        return `<span class="tag tag-ready">已准备</span>`;
+      }
+      if (IS_OWNER) {
+        return `<button class="right-action-btn btn-kick" onclick="event.stopPropagation();kickPlayer('${p.username}','${p.nickname}')">踢人</button>`;
+      }
+      return '';
     }
 
     function buildPlayerDiv(p, owner, iAmPlaying) {
@@ -324,28 +351,9 @@
         </div>
       `;
 
-      let rightHtml = '';
-      if (isMe) {
-        if (p.ready) {
-          rightHtml = `<span class="tag tag-ready">已准备</span>`;
-        }
-      } else {
-        const targetInGame = (p.status === "搏卡中" || p.status === "已淘汰");
-        const canSpectate = targetInGame && !iAmPlaying;
-        if (targetInGame) {
-          rightHtml = `<button class="right-action-btn btn-spectate" ${canSpectate ? '' : 'disabled'} onclick="event.stopPropagation(); if(${canSpectate}) window.location.href='/boka/room/${ROOM_CODE}/battle?spectate=${p.username}&from=room'">观战</button>`;
-        } else if (p.is_ai) {
-          if (IS_OWNER) {
-            rightHtml = `<button class="right-action-btn btn-kick" onclick="event.stopPropagation();kickPlayer('${p.username}','${p.nickname}')">踢人</button>`;
-          }
-        } else if (p.ready) {
-          rightHtml = `<span class="tag tag-ready">已准备</span>`;
-        } else if (IS_OWNER) {
-          rightHtml = `<button class="right-action-btn btn-kick" onclick="event.stopPropagation();kickPlayer('${p.username}','${p.nickname}')">踢人</button>`;
-        }
-      }
-
-      div.innerHTML = `${leftHtml}<div style="flex:1;"></div><div style="flex-shrink:0;">${rightHtml}</div>`;
+      const rightHtml = buildPlayerRightHtml(p, owner, iAmPlaying);
+      div.innerHTML = `${leftHtml}<div style="flex:1;"></div><div class="right-action-slot" style="flex-shrink:0;">${rightHtml}</div>`;
+      div.querySelector('.right-action-slot').dataset.rightHtml = rightHtml;
       return div;
     }
 
@@ -366,9 +374,21 @@
       });
 
       players.forEach(p => {
-        const sig = buildPlayerSignature(p, owner, iAmPlaying);
+        const sig = buildPlayerSignature(p, owner);
         const old = existing.get(p.username);
-        if (old && old.dataset.signature === sig) return;  // 签名一致 → 跳过
+
+        if (old && old.dataset.signature === sig) {
+          // 左侧没变 → 只更新右侧（不动头像）
+          const rightDiv = old.querySelector('.right-action-slot');
+          const newRight = buildPlayerRightHtml(p, owner, iAmPlaying);
+          if (rightDiv && rightDiv.dataset.rightHtml !== newRight) {
+            rightDiv.innerHTML = newRight;
+            rightDiv.dataset.rightHtml = newRight;
+          }
+          return;
+        }
+
+        // 左侧变了或新玩家 → 重建整个 div
         const newDiv = buildPlayerDiv(p, owner, iAmPlaying);
         newDiv.dataset.username = p.username;
         newDiv.dataset.signature = sig;
