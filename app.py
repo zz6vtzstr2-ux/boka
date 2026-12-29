@@ -4152,6 +4152,16 @@ def boka_songjiang_draw(room_code):
     me.ready_card = json_dumps_safe(ready)
 
     game.card_pool = json_dumps_safe(pool)
+
+    # 记录抽卡历史
+    history = json_loads_safe(game.history)
+    history.append({
+        "round": game.round_no,
+        "dim": "draw",
+        "username": current_user.username
+    })
+    game.history = json_dumps_safe(history)
+
     touch_room(room)
     db.session.commit()
     return jsonify({"success": True, "picked_id": picked_id, "picked_level": picked_level})
