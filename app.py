@@ -1740,6 +1740,15 @@ def challenge_songjiang_draw():
     game["my_level_map"] = my_lv_map
     game["card_pool"] = pool
 
+    # 记录抽卡历史
+    hist = game.get("history", [])
+    hist.append({
+        "round": game.get("round_no", 1),
+        "dim": "draw",
+        "username": current_user.username,
+    })
+    game["history"] = hist
+
     current_user.challenge_active_game = json_dumps_safe(game)
     db.session.commit()
     return jsonify({"success": True, "picked_id": picked_id, "picked_level": picked_level})
