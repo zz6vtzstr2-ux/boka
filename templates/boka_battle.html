@@ -873,7 +873,8 @@
       // ★ 直接在这里画你的问号，并且给亮卡区加个“本地锁定”标记
       document.getElementById('play-myArea').innerHTML = '';
       document.getElementById('play-myArea').appendChild(makeQmarkCard());
-      window.localLocked = true; // 告诉轮询，别动我的亮卡区
+      document.getElementById('play-myArea').dataset.sig = 'qmark';
+      window.localLocked = true;
 
       const res = await fetch(`/boka/room/${roomCode}/play`, {
         method: 'POST',
