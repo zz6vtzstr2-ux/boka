@@ -311,42 +311,57 @@
       max-width: 500px;
       width: 100%;
       max-height: 80vh;
-      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
       border: 4px double #f0e0a0;
     }
-    .lvl-inner h3 { margin: 0 0 12px 0; color: #8a6d1f; }
+    .lvl-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+    }
+    .lvl-header h3 {
+      margin: 0;
+      color: #8a6d1f;
+    }
+    .lvl-close-btn {
+      padding: 6px 16px;
+      border-radius: 10px;
+      background: #fce8ec;
+      color: #b85a6a;
+      border: 1px solid #e8c8d0;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .lvl-close-btn:hover { background: #f8d8de; }
     .lvl-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 6px;
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+      padding-right: 4px;
     }
     .lvl-btn {
-      padding: 10px;
+      padding: 8px 4px;
       border: 1px solid #e0d8c0;
       background: #f9f5e8;
-      border-radius: 10px;
+      border-radius: 8px;
       font-size: 14px;
       font-weight: bold;
       color: #4a4a4a;
       cursor: pointer;
       font-family: inherit;
       text-align: center;
+      min-width: 0;
     }
     .lvl-btn:hover { background: #fdf6d8; }
     .lvl-btn.current { background: #fce8ec; color: #b85a6a; border-color: #e8c8d0; }
-    .lvl-close {
-      width: 100%;
-      padding: 12px;
-      border: none;
-      border-radius: 10px;
-      background: #5bb8e8;
-      color: #fff;
-      font-size: 15px;
-      font-weight: bold;
-      cursor: pointer;
-      font-family: inherit;
-      margin-top: 14px;
-    }
 
     .toast {
       position: fixed;
@@ -488,9 +503,11 @@
   <!-- 关卡选择 -->
   <div class="lvl-modal" id="lvlModal" onclick="if(event.target===this)closeLevelPicker()">
     <div class="lvl-inner">
-      <h3>选择关卡</h3>
+      <div class="lvl-header">
+        <h3>选择关卡</h3>
+        <button class="lvl-close-btn" onclick="closeLevelPicker()">关闭</button>
+      </div>
       <div class="lvl-grid" id="lvlGrid"></div>
-      <button class="lvl-close" onclick="closeLevelPicker()">关闭</button>
     </div>
   </div>
 
@@ -592,7 +609,7 @@
       for (let i = 1; i <= maxLevel; i++) {
         const btn = document.createElement('div');
         btn.className = 'lvl-btn' + (i === currentLevel ? ' current' : '');
-        btn.textContent = '第 ' + i + ' 关';
+        btn.textContent = i;
         btn.onclick = () => {
           window.location.href = '/challenge?level=' + i;
         };
