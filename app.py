@@ -4632,7 +4632,11 @@ def world_boss_deck_new():
     data = request.get_json(silent=True) or {}
     name = (data.get('name') or '').strip()
     if not name:
-        name = f"卡组{count + 1}"
+        existing = {d.name for d in BossDeck.query.filter_by(user_id=current_user.id).all()}
+        i = 1
+        while f"卡组{i}" in existing:
+            i += 1
+        name = f"卡组{i}"
     d = BossDeck(
         user_id=current_user.id,
         name=name[:50],
