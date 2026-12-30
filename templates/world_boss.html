@@ -1322,6 +1322,12 @@
       } else {
         msgEl.style.display = 'none';
       }
+      // ★ 重置 OK 按钮文案和样式（避免残留上次 showConfirm 的「删除」+ danger）
+      const okBtn = document.getElementById('confirmOkBtn');
+      if (okBtn) {
+        okBtn.textContent = '确定';
+        okBtn.classList.remove('confirm-danger');
+      }
       document.getElementById('confirmInputWrap').style.display = 'block';
       const inp = document.getElementById('confirmInput');
       inp.value = defaultValue;
