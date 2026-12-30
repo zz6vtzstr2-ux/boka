@@ -1133,7 +1133,7 @@
         const cardsHtml = ab.cards.map(c => renderCardPair(c)).join('');
         const btnDisabled = !ab.is_finished;
         return `
-          <div class="battle-item">
+          <div class="battle-item" data-battle-id="${ab.id}">
             <div class="battle-head">
               <span class="battle-badge">出战中</span>
               <span class="battle-time">${ab.started_at} - ${ab.ends_at}</span>
@@ -1428,6 +1428,9 @@
       const data = await res.json();
       if (data.error) { showToast(data.error); return; }
       showToast('出战！预计伤害 ' + data.damage);
+      try {
+        sessionStorage.setItem('world_boss_scroll_battle', String(data.battle_id));
+      } catch (e) {}
       setTimeout(() => location.reload(), 800);
     }
 
@@ -1453,18 +1456,29 @@
       try {
         const scrollY = sessionStorage.getItem('world_boss_scrollY');
         const scrollDeckId = sessionStorage.getItem('world_boss_scroll_deck');
+        const scrollBattleId = sessionStorage.getItem('world_boss_scroll_battle');
         sessionStorage.removeItem('world_boss_scrollY');
         sessionStorage.removeItem('world_boss_scroll_deck');
+        sessionStorage.removeItem('world_boss_scroll_battle');
+
+        if (scrollBattleId !== null) {
+          // ★ 出战后 → 滚到出战中 battle-item 中央
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              const el = document.querySelector(`.battle-item[data-battle-id="${scrollBattleId}"]`);
+              if (el) el.scrollIntoView({block: 'center'});
+            });
+          });
+          return;
+        }
 
         if (scrollY !== null) {
-          // 编辑回来 → 恢复原位置
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
               window.scrollTo(0, parseInt(scrollY, 10));
             });
           });
         } else if (scrollDeckId !== null) {
-          // 新建回来 → 滚到新卡组中央
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
               const el = document.querySelector(`.deck[data-deck-id="${scrollDeckId}"]`);
