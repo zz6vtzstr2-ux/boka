@@ -313,7 +313,7 @@
           <div class="en">Select Heroes</div>
         </div>
         <div class="header-actions">
-          <button class="btn-top-cancel" id="resetBtn" onclick="resetPick()">重置</button>
+          <button class="btn-top-cancel" id="resetBtn" onclick="resetPick()">清空</button>
           <button class="btn-top-confirm" id="confirmBtn" onclick="confirmPick()">确定</button>
         </div>
       </div>
@@ -486,6 +486,7 @@
     }
 
     async function confirmPick() {
+      if (selectedCards.length === 0) { showToast('请至少选 1 张卡'); return; }
       const res = await fetch('/world_boss/deck/save', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -497,6 +498,9 @@
       });
       const data = await res.json();
       if (data.error) { showToast(data.error); return; }
+      try {
+        sessionStorage.setItem('world_boss_scroll_deck', String(data.deck_id));
+      } catch (e) {}
       window.location.href = '/world_boss';
     }
 
