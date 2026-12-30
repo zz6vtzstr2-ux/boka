@@ -567,9 +567,12 @@
       let lastRound = (data.history && data.history.length > 0) ? data.history[data.history.length - 1] : null;
       const currentRoundDraws = (data.history || []).filter(h => h.round === data.round_no && h.dim === 'draw');
 
-      // ★ result 阶段渲染成功 → 记入 Set（后续 selecting 阶段就知道"这轮渲染过了"）
+      // ★ result 阶段渲染成功 → 记入 Set + sessionStorage（防止刷新后重补）
       if (renderPhase === 'result' && data.phase === 'revealing') {
         window.resultRenderedRounds.add(data.round_no);
+        try {
+          sessionStorage.setItem('boka_last_rendered_round', String(data.round_no));
+        } catch (e) {}
       }
 
       // ================= 渲染对手 =================
@@ -611,6 +614,14 @@
             return;
           }
           if (!window.resultRenderedRounds.has(lastH.round)) {
+            let seenBefore = false;
+            try {
+              seenBefore = sessionStorage.getItem('boka_last_rendered_round') === String(lastH.round);
+            } catch (e) {}
+            if (seenBefore) {
+              area.innerHTML = '';
+              return;
+            }
             window.resultRenderedRounds.add(lastH.round);
             renderPlayerResultFromHistory(area, p.username, lastH, allLoser);
             return;
@@ -650,8 +661,16 @@
           if (!lastH || !lastH.round) {
             myArea.innerHTML = '';
           } else if (!window.resultRenderedRounds.has(lastH.round)) {
-            window.resultRenderedRounds.add(lastH.round);
-            renderPlayerResultFromHistory(myArea, myUsername, lastH, allLoser);
+            let seenBefore = false;
+            try {
+              seenBefore = sessionStorage.getItem('boka_last_rendered_round') === String(lastH.round);
+            } catch (e) {}
+            if (seenBefore) {
+              myArea.innerHTML = '';
+            } else {
+              window.resultRenderedRounds.add(lastH.round);
+              renderPlayerResultFromHistory(myArea, myUsername, lastH, allLoser);
+            }
           } else {
             myArea.innerHTML = '';
           }
