@@ -2303,17 +2303,18 @@ def _resolve_challenge_round(game):
     })
     game["history"] = hist
 
-def _finish_challenge(game, user, level):
+def _finish_challenge(game, user, level, force_lose=False):
     if game.get("finished"):
         return
     ensure_challenge_today_reset(user)
     won = False
-    if len(game.get("my_hand", [])) > 0 and len(game.get("ai_hand", [])) == 0:
-        won = True
-    elif len(game.get("my_hand", [])) == 0 and len(game.get("ai_hand", [])) > 0:
-        won = False
-    else:
-        won = len(game.get("my_hand", [])) > len(game.get("ai_hand", []))
+    if not force_lose:
+        if len(game.get("my_hand", [])) > 0 and len(game.get("ai_hand", [])) == 0:
+            won = True
+        elif len(game.get("my_hand", [])) == 0 and len(game.get("ai_hand", [])) > 0:
+            won = False
+        else:
+            won = len(game.get("my_hand", [])) > len(game.get("ai_hand", []))
 
     game["finished"] = True
     game["won"] = won
@@ -2366,7 +2367,7 @@ def challenge_quit():
         game = json_loads_safe(game_raw)
         if isinstance(game, dict) and not game.get("finished"):
             level = int(game.get("level", user.challenge_level))
-            _finish_challenge(game, user, level)
+            _finish_challenge(game, user, level, force_lose=True)
     user.challenge_active_game = ""
     db.session.commit()
     return jsonify({"success": True})
