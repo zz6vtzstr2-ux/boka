@@ -19,6 +19,9 @@
       background: radial-gradient(ellipse at center, #f5edda 0%, #d8ccb0 100%) fixed;
       color: #333;
       position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
     }
 
     .combo-info {
@@ -103,7 +106,9 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 0px; /* ★ 间隙从 4px 改为 0，完全靠 margin 控制 */
+      gap: 0px;
+      flex: 1;
+      min-height: 450px;
     }
 
     .side {
@@ -162,8 +167,8 @@
       gap: 0;
       justify-content: center;
       align-items: center;
-      height: 160px;
-      padding-top: 20px;
+      height: 172px;
+      padding: 16px 0;
       margin: 0;
     }
   
@@ -428,7 +433,6 @@
     }
 
     @media (max-width: 768px) {
-      .played-area { min-height: 130px; }
       .my-avatar-block { width: 56px; }
       .my-avatar-block img { width: 40px; height: 40px; }
       .my-avatar-block .pname { font-size: 14px; max-width: 56px; }
@@ -505,14 +509,34 @@
       max-width: 520px;
       width: 100%;
       max-height: 80vh;
-      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
       border: 4px double #f0e0a0;
     }
-    .record-inner h3 {
-      margin: 0 0 12px 0;
+    .record-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+    }
+    .record-header h3 {
+      margin: 0;
       color: #8a6d1f;
       letter-spacing: 2px;
     }
+    .record-close-btn {
+      padding: 6px 16px;
+      border-radius: 10px;
+      background: #fce8ec;
+      color: #b85a6a;
+      border: 1px solid #e8c8d0;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .record-close-btn:hover { background: #f8d8de; }
     .record-table {
       width: 100%;
       border-collapse: collapse;
@@ -533,19 +557,6 @@
     .record-table .r-win { color: #5cb85c; font-weight: bold; }
     .record-table .r-lose { color: #d9534f; font-weight: bold; }
     .record-table .r-draw { color: #999; font-weight: bold; }
-    .record-close {
-      width: 100%;
-      padding: 12px;
-      border: none;
-      border-radius: 10px;
-      background: #5bb8e8;
-      color: #fff;
-      font-size: 15px;
-      font-weight: bold;
-      cursor: pointer;
-      font-family: inherit;
-      margin-top: 14px;
-    }
 
     .toast {
       position: fixed; top: 88%; left: 50%;
@@ -688,7 +699,7 @@
     <div class="center-banner atk" id="centerBanner">本轮比攻</div>
 
     <div class="side me" style="position: relative;">
-      <button id="myAutoBtn" class="my-auto-btn" onclick="toggleMyAuto()" style="position: absolute; left: 0; bottom: 0; margin: 0; z-index: 10;">托管</button>
+      <button id="myAutoBtn" class="my-auto-btn" onclick="toggleMyAuto()" style="position: absolute; left: 0; bottom: 10px; margin: 0; z-index: 10;">托管</button>
       <div class="played-area empty" id="myPlayed"></div>
     </div>
   </div>
@@ -723,9 +734,11 @@
   <!-- ===== 记录弹窗 ===== -->
   <div class="record-modal" id="recordModal" onclick="if(event.target===this)closeRecord()">
     <div class="record-inner">
-      <h3>对局记录</h3>
-      <div id="recordContent">暂无对局记录</div>
-      <button class="record-close" onclick="closeRecord()">关闭</button>
+      <div class="record-header">
+        <h3>对局记录</h3>
+        <button class="record-close-btn" onclick="closeRecord()">关闭</button>
+      </div>
+      <div id="recordContent" style="flex:1; overflow-y:auto; min-height:0;">暂无对局记录</div>
     </div>
   </div>
 
@@ -877,8 +890,8 @@
       const cards = area.querySelectorAll('.hero-card');
       const n = cards.length;
       if (n === 0) return;
-      const cardW = 100;
-      const maxW = 200;
+      const cardW = 108;
+      const maxW = 216;
       let step;
       if (n <= 2) step = cardW;
       else step = (maxW - cardW) / (n - 1);
@@ -908,11 +921,10 @@
           extraCls += 'new-drawn';
         }
         
-        const d = makeHeroCard(c, extraCls); // 注意这里传 extraCls
-        if (!locked && !isAuto) {
-          // ... 后面原本的点击逻辑保持不变
+        const d = makeHeroCard(c, extraCls);
+        if (!isAuto) {
           d.onclick = () => {
-            if (locked || isAuto) return;
+            if (isAuto) return;
             const idx = myReady.findIndex(x => x.id === c.id);
             if (idx >= 0) {
               myReady.splice(idx, 1);
@@ -921,10 +933,7 @@
             }
             songjiangShownForCurrentSelection = false;
             renderHand();
-            
-            // ★ 瞬间更新 UI 和按钮
-            updateComboInfo(); 
-            
+            updateComboInfo();
             checkSongjiangTrigger();
           };
         }
@@ -940,6 +949,7 @@
     }
 
     function checkSongjiangTrigger() {
+      if (locked) return;
       if (myReady.length !== 1) return;
       if (myReady[0].name !== '宋江') return;
       if (songjiangShownForCurrentSelection) return;
@@ -1066,7 +1076,6 @@
 
     // ★ 纯前端本地计算，0 网络请求，瞬间亮起
     function updateComboInfo() {
-      if (locked) return;
       const infoEl = document.getElementById('comboInfo');
       if (!infoEl) return;
 
@@ -1310,6 +1319,17 @@
           <tbody>
       `;
       lastHistory.forEach(h => {
+        if (h.dim === 'draw') {
+          html += `
+            <tr>
+              <td>第 ${h.round} 轮</td>
+              <td><span style="color:#f5a623; font-weight:bold;">宋江抽卡</span></td>
+              <td>-</td>
+              <td>-</td>
+            </tr>
+          `;
+          return;
+        }
         const dimKey = h.dim === 'atk' ? 'atk' : 'def';
         const myCard = h.my_card || {};
         const aiCard = h.ai_card || {};
