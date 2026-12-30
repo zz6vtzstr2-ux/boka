@@ -1303,17 +1303,18 @@ def level_to_ai_power_range(level):
     return (184 + level, 233 + level)
 
 def pick_ai_hero(level):
-    pool = sorted(
-        [c for c in CARDS if c["name"] not in AI_EXCLUDE_NAMES],
-        key=lambda c: c["atk"] + c["def"]
-    )
-    n = len(pool)
-    tier = min(7, max(0, (level - 1) // 100))
-    start = int(n * (7 - tier) / 8)
-    end = int(n * (8 - tier) / 8)
-    if end <= start:
-        end = min(n, start + 1)
-    return random.choice(pool[start:end])["name"]
+    """按梁山座次规则选 AI 头像。
+    第 k 位出现在 [1 + (108-k)*7, 51 + (108-k)*7]，等概率随机。"""
+    candidates = []
+    for card in CARDS:
+        k = card["id"]
+        start = 1 + (108 - k) * 7
+        end = start + 50
+        if start <= level <= end:
+            candidates.append(card["name"])
+    if not candidates:
+        return "段景住"
+    return random.choice(candidates)
     
 def gen_ai_deck(target_min, target_max, level, max_tries=2000):
     pool = [c for c in CARDS if c["name"] not in AI_EXCLUDE_NAMES]
