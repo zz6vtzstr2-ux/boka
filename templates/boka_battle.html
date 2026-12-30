@@ -70,14 +70,14 @@
 
     /* ★ 新增：给我的专属出牌区上锁，固定高度，绝不塌陷，绝不撑开！ */
     #play-myArea {
-      height: 160px !important; /* 给足 160px 的高度（卡牌140+留白20） */
+      height: 150px !important;
       width: 100% !important;
       display: flex !important;
       justify-content: center !important;
-      align-items: flex-end !important; /* 让卡牌贴着底部显示 */
-      padding-bottom: 10px !important;
-      flex-wrap: nowrap !important; /* 强制不换行 */
-      overflow-x: auto !important; /* 如果牌太多（比如八虎骑），允许左右滑动，防止把页面撑高 */
+      align-items: flex-end !important;
+      padding-bottom: 5px !important;
+      flex-wrap: nowrap !important;
+      overflow-x: auto !important;
       overflow-y: hidden !important;
     }
 
@@ -239,7 +239,7 @@
       .opponents-container.multi-player .opponent-item {
         position: absolute;
         width: auto;
-        min-width: 220px;
+        min-width: 292px;
         flex-direction: row;
         align-items: center;
         border-bottom: none;
@@ -251,17 +251,17 @@
         flex-shrink: 0;
       }
       .opponents-container.multi-player .played-area {
-        width: 140px;
+        width: 220px;
         height: 140px;
         margin-left: 0;
         padding: 0;
         flex-shrink: 0;
-      }
+      }      
       .opponents-container.multi-player .opponent-item.side-top {
         flex-direction: column;
         align-items: center;
-        min-width: 140px;
-        width: 140px;
+        min-width: 220px;
+        width: 220px;
       }
       .opponents-container.multi-player .opponent-item.side-top .played-area {
         width: 100%;
@@ -480,8 +480,8 @@
       const cards = area.querySelectorAll('.hero-card');
       const n = cards.length;
       if (n === 0) return;
-      const cardW = 100;
-      const maxW = 200;
+      const cardW = 108;
+      const maxW = 216;
       let step;
       if (n <= 2) step = cardW;
       else step = (maxW - cardW) / (n - 1);
