@@ -216,7 +216,15 @@
       box-shadow: 0 0 6px rgba(92,184,92,0.3) inset;
       background: rgba(255, 255, 255, 0.95);
     }
-
+    .toast {
+      position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
+      background: rgba(44,110,90,0.95); color: #fff;
+      padding: 14px 24px; border-radius: 14px; font-size: 15px; font-weight: bold;
+      opacity: 0; transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none; z-index: 99999;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    
     /* ===== ★ 电脑端专属：3人及以上环形布局 ===== */
     @media (min-width: 768px) {
       .opponents-container.multi-player {
@@ -1279,12 +1287,18 @@
     }
     
     // ★ 显示玩家资料弹窗
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 1800);
+    }
+
     function showProfile(username) {
       if (username.startsWith('ai_')) {
-        alert("这是电脑玩家，没有资料哦~");
+        showToast("这是电脑玩家，没有资料哦~");
         return;
       }
-      // 统一用 /user/ 路由。因为你的资料页如果是自己的，也会显示
       document.getElementById('profileIframe').src = '/user/' + username;
       document.getElementById('profileModal').style.display = 'flex';
     }
@@ -1543,6 +1557,6 @@
       
     </div>
   </div>
-  
+  <div class="toast" id="toast"></div>
 </body>
 </html>
