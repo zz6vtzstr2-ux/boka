@@ -1164,6 +1164,7 @@
       decksData.forEach(d => {
         const div = document.createElement('div');
         div.className = 'deck';
+        div.dataset.deckId = d.id;
         const cardsHtml = d.cards.map(c => renderCardPair(c)).join('');
 
         const hasConflict = d.cards.some(c => activeCardIds.includes(Number(c.id)));
@@ -1357,12 +1358,20 @@
     }
 
     function editDeck(deckId) {
+      try {
+        sessionStorage.setItem('world_boss_scrollY', String(window.scrollY));
+      } catch (e) {}
       window.location.href = '/world_boss/picker?deck_id=' + deckId;
     }
 
     async function deleteDeck(deckId) {
       const ok = await showConfirm('确定删除这个卡组？', '', {okText: '删除', danger: true});
       if (!ok) return;
+
+      // 记下被删 deck 的下一个（用于滚动定位）
+      const deckEl = document.querySelector(`.deck[data-deck-id="${deckId}"]`);
+      const nextDeckEl = deckEl ? deckEl.nextElementSibling : null;
+
       const res = await fetch('/world_boss/deck/delete', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -1370,7 +1379,28 @@
       });
       const data = await res.json();
       if (data.error) { showToast(data.error); return; }
-      location.reload();
+
+      // 局部删除 DOM + 从 decksData 移除
+      if (deckEl) deckEl.remove();
+      const idx = decksData.findIndex(d => d.id === deckId);
+      if (idx >= 0) decksData.splice(idx, 1);
+
+      // 空了 → 显示空提示
+      if (decksData.length === 0) {
+        const el = document.getElementById('deckList');
+        el.innerHTML = '<div class="battle-empty">还没有卡组，点上方按钮新建</div>';
+        return;
+      }
+
+      // 滚动：被删卡组的下方内容到视角中央
+      requestAnimationFrame(() => {
+        if (nextDeckEl && document.body.contains(nextDeckEl)) {
+          nextDeckEl.scrollIntoView({block: 'center', behavior: 'smooth'});
+        } else {
+          const last = document.querySelector('.deck:last-of-type');
+          if (last) last.scrollIntoView({block: 'center', behavior: 'smooth'});
+        }
+      });
     }
 
     async function renameDeck(deckId, oldName) {
@@ -1417,6 +1447,33 @@
     renderBattle();
     renderDecks();
     renderRanks();
+
+    // 从 picker 返回后恢复滚动位置
+    (function restoreScrollAfterPick() {
+      try {
+        const scrollY = sessionStorage.getItem('world_boss_scrollY');
+        const scrollDeckId = sessionStorage.getItem('world_boss_scroll_deck');
+        sessionStorage.removeItem('world_boss_scrollY');
+        sessionStorage.removeItem('world_boss_scroll_deck');
+
+        if (scrollY !== null) {
+          // 编辑回来 → 恢复原位置
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              window.scrollTo(0, parseInt(scrollY, 10));
+            });
+          });
+        } else if (scrollDeckId !== null) {
+          // 新建回来 → 滚到新卡组中央
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              const el = document.querySelector(`.deck[data-deck-id="${scrollDeckId}"]`);
+              if (el) el.scrollIntoView({block: 'center'});
+            });
+          });
+        }
+      } catch (e) {}
+    })();
 
     // 进度条自动前进
     if (activeBattles && activeBattles.length > 0) {
