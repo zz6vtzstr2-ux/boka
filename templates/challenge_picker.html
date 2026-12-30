@@ -267,6 +267,48 @@
       pointer-events: none; z-index: 999;
     }
     .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  
+    .cancel-top-btn:disabled,
+    .cancel-top-btn:disabled:hover {
+      background: #e8e8e8;
+      color: #aaa;
+      border-color: #d8d8d8;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .search-input {
+      flex: 1;
+      min-width: 100px;
+      max-width: 180px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid #d8d0bc;
+      background: #fff;
+      font-size: 14px;
+      font-family: inherit;
+      color: #4a4a4a;
+    }
+    .search-input:focus { outline: none; border-color: #5bb8e8; }
+    .search-input::placeholder { color: #aaa; }
+    .selected-count-float {
+      position: fixed;
+      left: 50%;
+      bottom: 8px;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.96);
+      border: 1px solid #d8d0bc;
+      border-radius: 14px;
+      padding: 6px 18px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+      font-size: 14px;
+      color: #666;
+      z-index: 50;
+    }
+    .selected-count-float b {
+      color: #b85a6a;
+      font-size: 16px;
+    }
+  
   </style>
 </head>
 <body>
@@ -278,8 +320,8 @@
           <div class="en">Edit Deck</div>
         </div>
         <div class="header-actions">
-          <a href="/challenge?level={{ level }}" class="cancel-top-btn">取消</a>
-          <button class="confirm-top-btn" id="confirmBtn" onclick="confirmPick()" disabled>确定</button>
+          <button class="cancel-top-btn" id="resetBtn" onclick="resetPick()">清空</button>
+          <button class="confirm-top-btn" id="confirmBtn" onclick="confirmPick()">确定</button>
         </div>
       </div>
       <div class="sort-bar-row">
@@ -288,7 +330,7 @@
           <button class="sort-atk" onclick="sortBy('atk', this)">攻击</button>
           <button class="sort-def" onclick="sortBy('def', this)">防御</button>
         </div>
-        <span class="selected-count-top">已选 <b id="selCountTop">0</b>/6</span>
+        <input type="text" class="search-input" id="searchInput" placeholder="搜索…" oninput="onSearch()">
       </div>
     </div>
 
@@ -297,6 +339,7 @@
     </div>
   </div>
 
+  <div class="selected-count-float">已选 <b id="selCount">0</b>/6</div>
   <div class="toast" id="toast"></div>
 
   <script>
@@ -305,6 +348,7 @@
     const level = {{ level }};
     let selectedCards = [];
     let sortKey = 'rank';
+    let searchQuery = '';
 
     initialSelected.forEach(id => {
       const c = ownedCards.find(x => x.id === id);
@@ -330,8 +374,23 @@
     }
 
     function updateCount() {
-      document.getElementById('selCountTop').textContent = selectedCards.length;
-      document.getElementById('confirmBtn').disabled = selectedCards.length < 1 || selectedCards.length > 6;
+      document.getElementById('selCount').textContent = selectedCards.length;
+      const resetBtn = document.getElementById('resetBtn');
+      if (resetBtn) resetBtn.disabled = selectedCards.length === 0;
+      const confirmBtn = document.getElementById('confirmBtn');
+      if (confirmBtn) confirmBtn.disabled = false;
+    }
+
+    function onSearch() {
+      searchQuery = document.getElementById('searchInput').value.trim();
+      renderGrid();
+    }
+
+    function resetPick() {
+      if (selectedCards.length === 0) return;
+      selectedCards = [];
+      updateCount();
+      updateAllVisuals();
     }
 
     function sortBy(key, btn) {
@@ -343,7 +402,9 @@
 
     function renderGrid() {
       const grid = document.getElementById('cardGrid');
-      const sorted = [...ownedCards].sort((a, b) => {
+      const q = searchQuery;
+      const filtered = q ? ownedCards.filter(c => c.name.includes(q) || (c.nick && c.nick.includes(q))) : ownedCards;
+      const sorted = [...filtered].sort((a, b) => {
         if (sortKey === 'rank') return a.id - b.id;
         const aAtk = a.atk + (a.level - 1);
         const bAtk = b.atk + (b.level - 1);
@@ -440,7 +501,11 @@
     }
 
     async function confirmPick() {
-      if (selectedCards.length < 1 || selectedCards.length > 6) { showToast('请选择 1~6 张卡'); return; }
+      if (selectedCards.length === 0) {
+        window.location.href = '/challenge?level=' + level;
+        return;
+      }
+      if (selectedCards.length > 6) { showToast('最多选择 6 张'); return; }
       const res = await fetch('/challenge/deck/save', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
