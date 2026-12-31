@@ -217,14 +217,8 @@
       box-shadow: 0 0 6px rgba(92,184,92,0.3) inset;
       background: rgba(255, 255, 255, 0.95);
     }
-    .toast {
-      position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
-      background: rgba(44,110,90,0.95); color: #fff;
-      padding: 14px 24px; border-radius: 14px; font-size: 15px; font-weight: bold;
-      opacity: 0; transition: opacity 0.3s, transform 0.3s;
-      pointer-events: none; z-index: 99999;
-    }
-    .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .toast { position: fixed; right: 20px; bottom: 100px; background: rgba(44,110,90,0.95); color: #fff; padding: 12px 22px; border-radius: 14px; font-size: 15px; font-weight: bold; opacity: 0; transform: translateY(20px); transition: opacity 0.3s, transform 0.3s; pointer-events: none; z-index: 99999; }
+    .toast.show { opacity: 1; transform: translateY(0); }
     
     /* ===== ★ 电脑端专属：3人及以上环形布局 ===== */
     @media (min-width: 768px) {
