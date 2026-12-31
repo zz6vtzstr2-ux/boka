@@ -3151,6 +3151,7 @@ def boka_start(room_code):
     game.round_no = 1
     # ... 原本的发牌代码 ...
     game.phase = "selecting"
+    game.round_started_at = datetime.now()
     
     # ★ 第一轮：让 AI 提前算好牌，但绝对不扣手牌
     ai_usernames = {p.username for p in players if p.is_ai}
@@ -4204,6 +4205,20 @@ def boka_battle_state(room_code):
     pool_count = len(json_loads_safe(game.card_pool))
 
     if game.phase == "selecting":
+        # 5 分钟无操作自动托管
+        if game.round_started_at:
+            elapsed_selecting = (datetime.now() - game.round_started_at).total_seconds()
+            if elapsed_selecting >= 300:
+                bp_list_for_auto = BokaPlayer.query.filter_by(room_id=room.id).all()
+                real_names_for_auto = {bp.username for bp in bp_list_for_auto if not bp.is_ai}
+                changed_auto = False
+                for gp in gps:
+                    if gp.username in real_names_for_auto and not gp.locked and not gp.is_auto:
+                        gp.is_auto = True
+                        changed_auto = True
+                if changed_auto:
+                    db.session.commit()
+
         auto_changed = False
         for gp in gps:
             if gp.is_auto and not gp.locked and len(json_loads_safe(gp.hand)) > 0:
@@ -4269,6 +4284,7 @@ def boka_battle_state(room_code):
                     game.round_winner_card_id = None
                     game.winner_username = None
                     game.round_resolved = False
+                    game.round_started_at = datetime.now()
                     game.hand_count_snapshot = json_dumps_safe({})
                     for g in gps:
                         g.ready_card = json_dumps_safe([])
@@ -4320,21 +4336,18 @@ def boka_battle_state(room_code):
             all_played[g.username] = {"cards": []}
 
     use_snapshot = (game.phase == "revealing" and 0 <= elapsed_since_reveal < BOKA_TIME_UPDATE)
-    players_info = []
-    for g in gps:
+    players_info = []    for g in gps:
         h_count = snapshot.get(g.username, len(json_loads_safe(g.hand))) if use_snapshot else len(json_loads_safe(g.hand))
-        
-        # ★ 核心修复：判断淘汰与名次
-        is_out = g.surrendered or h_count == 0
         
         # 优先取最终结算名次或弃卡名次
         rank = g.rank or g.surrendered_rank
-        # 如果是自然出局（手牌打空），需要用 总人数 - 出局顺序 + 1 来算当前名次
         if not rank and g.finished_order:
             rank = len(gps) - g.finished_order + 1
-            
         if not rank:
             rank = ''
+        
+        # 淘汰判定：手牌 0 或弃卡，但并列第一不算"淘汰"（不显示印章）
+        is_out = (g.surrendered or h_count == 0) and rank != 1
 
         players_info.append({
             "username": g.username, "nickname": g.nickname or g.username,
@@ -5432,6 +5445,7 @@ with app.app_context():
         'ALTER TABLE "boka_room" ADD COLUMN IF NOT EXISTS all_ready_since TIMESTAMP',
         'ALTER TABLE "boka_game" ADD COLUMN IF NOT EXISTS hand_count_snapshot TEXT DEFAULT \'{}\'',
         'ALTER TABLE "boka_game" ADD COLUMN IF NOT EXISTS round_resolved BOOLEAN DEFAULT FALSE',
+        'ALTER TABLE "boka_game" ADD COLUMN IF NOT EXISTS round_started_at TIMESTAMP',
         'ALTER TABLE "boka_game_player" ADD COLUMN IF NOT EXISTS beauty_used INTEGER DEFAULT 0',
         'ALTER TABLE "boka_game_player" ADD COLUMN IF NOT EXISTS beauty_used INTEGER DEFAULT 0',
         'ALTER TABLE "boka_game_player" ADD COLUMN IF NOT EXISTS is_auto BOOLEAN DEFAULT FALSE',
