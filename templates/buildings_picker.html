@@ -288,6 +288,12 @@
       opacity: 1;
       transform: translate(-50%, -50%) scale(1);
     }
+
+    /* ===== PC 端：铺满 + 一行 6 张 ===== */
+    @media (min-width: 768px) {
+      .container { max-width: none; }
+      .card-grid { grid-template-columns: repeat(6, 1fr); gap: 16px; }
+    }
     
   </style>
 </head>
