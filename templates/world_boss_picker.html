@@ -302,6 +302,13 @@
       color: #b85a6a;
       font-size: 16px;
     }
+  
+    /* ===== PC 端：铺满 + 一行 6 张 ===== */
+    @media (min-width: 768px) {
+      .container { max-width: none; }
+      .card-grid { grid-template-columns: repeat(6, 1fr); gap: 16px; }
+    }
+  
   </style>
 </head>
 <body>
