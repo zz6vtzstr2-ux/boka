@@ -101,7 +101,11 @@
     .hero-card .atk-orb { left: -4px; background: radial-gradient(circle at 30% 30%, #f5b76e, #c1783b); border: 2px solid #8a4a1f; }
     .hero-card .def-orb { right: -4px; background: radial-gradient(circle at 30% 30%, #8bc0e8, #4a7db8); border: 2px solid #2a4a7a; }
     .hero-card .card-name { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: bold; color: #4a4a4a; white-space: nowrap; }
-    .hero-card.selected .oval-wrap { outline: 4px solid #5bb8e8; outline-offset: -4px; box-shadow: 0 0 0 4px rgba(91,184,232,0.35), 0 3px 8px rgba(0,0,0,0.2); }
+    .hero-card.selected .oval-wrap {
+      outline: 3px solid #2196f3;
+      outline-offset: -3px;
+      box-shadow: inset 0 0 16px rgba(33,150,243,0.7), 0 3px 8px rgba(0,0,0,0.2);
+    }
     .hero-card.winner .oval-wrap { border-color: #f5c542; box-shadow: 0 0 12px #f5c542, 0 0 24px rgba(245,197,66,0.6); }
     .hero-card.loser .oval-wrap { opacity: 0.5; filter: grayscale(0.5); }
     .hero-card.new-drawn .oval-wrap { border-color: #f5c542 !important; box-shadow: 0 0 12px #f5c542, 0 0 24px rgba(245,197,66,0.6); animation: winnerBlink 1s ease-in-out 3; }
