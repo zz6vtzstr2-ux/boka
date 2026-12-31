@@ -1081,76 +1081,45 @@
         return;
       }
 
-      const names = myReady.map(c => c.name);
-      let comboName = '';
-      let isValid = true;
-      let needStats = false;
-
+      // 单卡：本地快速判（0 网络请求）
       if (myReady.length === 1) {
         const c = myReady[0];
+        let comboName = '';
         if (c.name === '扈三娘') comboName = '美女';
         else if (['白胜', '孙二娘'].includes(c.name)) comboName = '炸弹';
         else if (['林冲', '柴进', '燕青', '花荣', '徐宁'].includes(c.name)) comboName = '帅哥';
-      } else {
-        if (names.includes('白胜') && names.includes('孙二娘') && names.length === 2) {
-          comboName = '双炸';
-        } else if (names.includes('吴用') && names.length === 2) {
-          const other = myReady.find(c => c.name !== '吴用');
-          if (['林冲', '柴进', '燕青', '花荣', '徐宁'].includes(other.name)) {
-            comboName = '智多星 帅哥';
-          } else if (!['扈三娘', '白胜', '孙二娘', '宋江'].includes(other.name)) {
-            comboName = '智多星';
-          } else {
-            isValid = false;
-          }
-        } else if (['关胜', '林冲', '秦明', '呼延灼', '董平'].every(n => names.includes(n)) && names.length === 5) {
-          comboName = '五虎将';
-        } else if (['花荣', '徐宁', '杨志', '索超', '张清', '朱仝', '史进', '穆弘'].every(n => names.includes(n)) && names.length === 8) {
-          comboName = '八虎骑';
-        } else if (names.length === 2 && names.includes('花荣') && names.includes('徐宁')) {
-          comboName = '风流威猛';
-        } else if (names.length === 3 && names.includes('阮小二') && names.includes('阮小五') && names.includes('阮小七')) {
-          comboName = '水军三兄弟';
-        } else if (names.length === 2 && names.includes('张顺') && names.includes('李逵')) {
-          comboName = '黑白双煞';
-        } else if (names.length === 2 && names.includes('解珍') && names.includes('解宝')) {
-          comboName = '打猎兄弟';
-        } else if (names.includes('扈三娘') || names.includes('宋江')) {
-          isValid = false;
-        } else {
-          isValid = false;
-        }
-
-        if (isValid && comboName !== '双炸') needStats = true;
-      }
-
-      if (!isValid) {
-        infoEl.innerHTML = `<span class="combo-error">无效的组合</span>`;
-        lastComboValid = false;
+        infoEl.innerHTML = comboName ? `<span class="combo-name">${comboName}</span>` : '';
+        lastComboValid = true;
         updatePlayBtn();
         return;
       }
 
-      lastComboValid = true;
-      if (!comboName) {
-        infoEl.innerHTML = '';
-      } else if (needStats) {
-        infoEl.innerHTML = `<span class="combo-name">${comboName}</span>`;
-        const reqId = ++comboReqId;
-        fetch('/challenge/validate_combo', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ card_ids: myReady.map(c => c.id) })
-        }).then(r => r.json()).then(data => {
-          if (reqId !== comboReqId) return;
-          if (data.valid && data.atk !== null && data.def !== null && data.atk !== undefined && data.def !== undefined) {
-            infoEl.innerHTML = `<span class="atk-pill">${data.atk}</span> <span class="combo-name">${comboName}</span> <span class="def-pill">${data.def}</span>`;
-          }
-        }).catch(() => {});
-      } else {
-        infoEl.innerHTML = `<span class="combo-name">${comboName}</span>`;
-      }
-      updatePlayBtn();
+      // 多卡：走后端 validate_combo（识别所有组合）
+      const reqId = ++comboReqId;
+      fetch('/challenge/validate_combo', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ card_ids: myReady.map(c => c.id) })
+      }).then(r => r.json()).then(data => {
+        if (reqId !== comboReqId) return;
+        if (!data.valid) {
+          infoEl.innerHTML = `<span class="combo-error">无效的组合</span>`;
+          lastComboValid = false;
+          updatePlayBtn();
+          return;
+        }
+        lastComboValid = true;
+        const comboName = data.name || '';
+        if (data.atk !== null && data.atk !== undefined && data.def !== null && data.def !== undefined) {
+          infoEl.innerHTML = `<span class="atk-pill">${data.atk}</span> <span class="combo-name">${comboName}</span> <span class="def-pill">${data.def}</span>`;
+        } else {
+          infoEl.innerHTML = `<span class="combo-name">${comboName}</span>`;
+        }
+        updatePlayBtn();
+      }).catch(() => {
+        lastComboValid = false;
+        updatePlayBtn();
+      });
     }
 
     async function submitPlay() {
