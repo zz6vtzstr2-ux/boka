@@ -2758,6 +2758,14 @@ def boka_room(room_code):
 
     cleanup_expired_players(room)
 
+    # playing 状态：局内玩家直接跳战斗页（防手动输 URL 进房间页）
+    if room.status == "playing":
+        game = BokaGame.query.filter_by(room_id=room.id).order_by(BokaGame.id.desc()).first()
+        if game and not game.finished_at:
+            gp = BokaGamePlayer.query.filter_by(game_id=game.id, username=current_user.username).first()
+            if gp:
+                return redirect(url_for('boka_battle', room_code=room_code))
+
     me = BokaPlayer.query.filter_by(room_id=room.id, username=current_user.username).first()
     
     # 如果我不在这个房间的数据库里，立刻尝试加入
@@ -3059,6 +3067,9 @@ def boka_kick(room_code, target_username):
         return jsonify({"error": "只有房主能踢人"}), 403
     if target_username == current_user.username:
         return jsonify({"error": "不能踢自己"}), 400
+    # playing 状态不能踢人
+    if room.status == "playing":
+        return jsonify({"error": "游戏进行中无法踢人"}), 400
     target = BokaPlayer.query.filter_by(room_id=room.id, username=target_username).first()
     if not target:
         return jsonify({"error": "该玩家不在房间"}), 404
@@ -3174,6 +3185,9 @@ def boka_dissolve(room_code):
         return jsonify({"error": "房间不存在"}), 404
     if room.owner_username != current_user.username:
         return jsonify({"error": "只有房主能解散"}), 403
+    # playing 状态不能解散（防房主暂离后进房间页误解散）
+    if room.status == "playing":
+        return jsonify({"error": "游戏进行中无法解散"}), 400
     players = BokaPlayer.query.filter_by(room_id=room.id).all()
     for p in players:
         u = User.query.filter_by(username=p.username).first()
