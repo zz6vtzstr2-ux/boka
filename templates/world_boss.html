@@ -911,6 +911,19 @@
       border: none;
       background: #e8e0cc;
     }
+
+    /* ===== PC 端：铺满 + 卡组 5 张一行不滚动 ===== */
+    @media (min-width: 768px) {
+      .container { max-width: none; }
+      .deck-cards { flex-wrap: nowrap; overflow-x: visible; }
+      .deck-cards .card-pair-wrap {
+        flex: 1 1 0;
+        width: auto;
+        max-width: none;
+        min-width: 0;
+      }
+    }
+    
   </style>
 </head>
 <body>
