@@ -4350,7 +4350,8 @@ def boka_battle_state(room_code):
             all_played[g.username] = {"cards": []}
 
     use_snapshot = (game.phase == "revealing" and 0 <= elapsed_since_reveal < BOKA_TIME_UPDATE)
-    players_info = []    for g in gps:
+    players_info = []    
+    for g in gps:
         h_count = snapshot.get(g.username, len(json_loads_safe(g.hand))) if use_snapshot else len(json_loads_safe(g.hand))
         
         # 优先取最终结算名次或弃卡名次
