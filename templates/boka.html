@@ -10,6 +10,7 @@
     body {
       font-family: "LXGW WenKai", "Microsoft YaHei", "PingFang SC", sans-serif;
       background-color: #e8e0cc; color: #333; margin: 0; padding: 16px 16px 90px 16px; min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
     }
     .container { max-width: 868px; margin: 0 auto; }
 
@@ -317,22 +318,12 @@
         const avatarInner = `<div class="avatar-fallback small"><img src="${avatarSrc}" onerror="this.remove()" alt=""></div>`;
         const nameInner = `${p.name}${isMe ? '<span class="me-tag">（我）</span>' : ''}${isOwner ? '<span class="owner-tag">房主</span>' : ''}`;
 
-        let playerLeftHtml;
-        if (!isAI) {
-          playerLeftHtml = `
-            <div class="room-player-left" style="cursor: pointer;" onclick="event.stopPropagation(); showProfile('${p.username}')">
-              ${avatarInner}
-              <div class="player-info-text">${nameInner}</div>
-            </div>
-          `;
-        } else {
-          playerLeftHtml = `
-            <div class="room-player-left">
-              ${avatarInner}
-              <div class="player-info-text">${nameInner}</div>
-            </div>
-          `;
-        }
+        let playerLeftHtml = `
+          <div class="room-player-left" style="cursor: pointer;" onclick="event.stopPropagation(); showProfile('${p.username}')">
+            ${avatarInner}
+            <div class="player-info-text">${nameInner}</div>
+          </div>
+        `;
 
         playersHtml += `
           <div class="room-player-row">
