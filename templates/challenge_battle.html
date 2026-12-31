@@ -1378,6 +1378,17 @@
       window.location.href = '/challenge';
     }
 
+    // 手牌区空白 → 取消选择（挂在整个 .my-hand-area 上，排除点到卡牌）
+    document.querySelector('.my-hand-area').addEventListener('click', (e) => {
+      if (e.target.closest('.hero-card')) return;
+      if (myReady.length > 0) {
+        myReady = [];
+        renderHand();
+        updateComboInfo();
+        updatePlayBtn();
+      }
+    });
+
     renderHand();
     pollState();
     startPolling();
