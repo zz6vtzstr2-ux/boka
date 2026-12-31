@@ -980,7 +980,7 @@ def buildings():
         max_sec = max_hours * 3600
         last_str = blc.get(str(bid))
         
-        if not card:
+        if not card and not sec_dep_card:
             delta_sec = 0
             blc[str(bid)] = now.isoformat()
             blc_changed = True
@@ -1118,7 +1118,7 @@ def _do_collect_all(user):
         level = buildings_data.get(str(bid), 0)
         card_id = building_cards.get(str(bid))
         card = add_level_attrs(CARD_BY_ID.get(card_id), card_id) if card_id else None
-        if not card:
+        if not card and not sec_dep_card:
             blc[str(bid)] = now.isoformat()
             continue
 
@@ -1791,6 +1791,7 @@ def challenge_state():
             if ai_choice:
                 game["ai_hand"] = [c for c in game.get("ai_hand", []) if c not in ai_choice]
             _resolve_challenge_round(game)
+            game["_resolved"] = True
             current_user.challenge_active_game = json_dumps_safe(game)
             db.session.commit()
 
