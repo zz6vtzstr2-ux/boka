@@ -4099,6 +4099,15 @@ def boka_play(room_code):
     my_hand = json_loads_safe(me.hand)
     for cid in card_ids:
         if cid not in my_hand: return jsonify({"error": f"卡 {cid} 不在手牌"}), 400
+
+    # 多卡组合校验
+    if len(card_ids) > 1:
+        cards_tmp = [CARD_BY_ID.get(cid) for cid in card_ids if CARD_BY_ID.get(cid)]
+        if len(cards_tmp) != len(card_ids):
+            return jsonify({"error": "卡不存在"}), 400
+        atk, dfn, combo_name = calc_combo_stats(cards_tmp)
+        if atk is None and combo_name != "双炸":
+            return jsonify({"error": "无效的组合"}), 400
             
     # 1. 真人扣手牌并锁定
     me.hand = json_dumps_safe([cid for cid in my_hand if cid not in card_ids])
