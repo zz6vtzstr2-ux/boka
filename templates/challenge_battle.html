@@ -1102,6 +1102,8 @@
       }
 
       // 多卡：走后端 validate_combo（识别所有组合）
+      lastComboValid = false;
+      updatePlayBtn();
       const reqId = ++comboReqId;
       fetch('/challenge/validate_combo', {
         method: 'POST',
