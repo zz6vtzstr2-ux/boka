@@ -758,6 +758,9 @@
         return;
       }
 
+      // 多卡：先假定无效，等 fetch 返回再更新
+      window.lastComboValid = false;
+      updatePlayBtn();
       const reqId = ++comboReqId;
       fetch(`/boka/room/${roomCode}/validate_combo`, {
         method: 'POST',
