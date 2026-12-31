@@ -1687,6 +1687,7 @@ def challenge_play():
         game["ai_hand"] = [c for c in game.get("ai_hand", []) if c not in ai_choice]
 
     _resolve_challenge_round(game)
+    game["_resolved"] = True
 
     t_end = time.time()
     print(f"[challenge_play] total={t_end-t0:.3f}s", flush=True)
@@ -2027,15 +2028,15 @@ def _classify_play(cards):
 
 
 def _resolve_challenge_round(game):
-    game["all_loser"] = False
-    is_atk_round = (game.get("round_no", 1) % 2 == 1)
-    dim = "atk" if is_atk_round else "def"
-    other_dim = "def" if is_atk_round else "atk"
-
     my_ready = game.get("my_ready", [])
     ai_ready = game.get("ai_ready", [])
     if not my_ready or not ai_ready:
         return
+
+    game["all_loser"] = False
+    is_atk_round = (game.get("round_no", 1) % 2 == 1)
+    dim = "atk" if is_atk_round else "def"
+    other_dim = "def" if is_atk_round else "atk"
 
     my_lv = game.get("my_level_map", {})
     ai_lv = game.get("ai_level_map", {})
