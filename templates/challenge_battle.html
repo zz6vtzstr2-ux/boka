@@ -176,7 +176,14 @@
     .played-area.empty::before {
       display: none;
     }
-
+    /* AI 亮牌下移 4px（padding-top 20→24, padding-bottom 12→8） */
+    #aiPlayed {
+      padding: 24px 0 8px;
+    }
+    /* 我的亮牌上移 4px（padding-top 20→16, padding-bottom 12→16） */
+    #myPlayed {
+      padding: 16px 0 16px;
+    }
     .center-banner {
       /* 前面的字体、背景、颜色等都不变 */
       font-size: 20px;
