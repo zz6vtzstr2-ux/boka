@@ -501,10 +501,6 @@
     }
 
     async function confirmPick() {
-      if (selectedCards.length === 0) {
-        window.location.href = '/challenge?level=' + level;
-        return;
-      }
       if (selectedCards.length > 6) { showToast('最多选择 6 张'); return; }
       const res = await fetch('/challenge/deck/save', {
         method: 'POST',
