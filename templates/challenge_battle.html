@@ -885,11 +885,11 @@
       const cards = area.querySelectorAll('.hero-card');
       const n = cards.length;
       if (n === 0) return;
-      const cardW = 112;
-      const maxW = 224;
+      const cardW = 108;
+      const maxW = 224;   // = 2 * cardW + 8（含两侧攻防胶囊外延）
       let step;
-      if (n <= 2) step = cardW;
-      else step = (maxW - cardW) / (n - 1);
+      if (n <= 2) step = cardW + 8;              // 两张不叠：间距 116
+      else step = (maxW - cardW) / (n - 1);       // 3+ 张平均重叠
       cards.forEach((card, idx) => {
         card.style.position = 'relative';
         card.style.zIndex = String(idx + 1);
