@@ -256,6 +256,7 @@ class BokaGame(db.Model):
     beauty_left = db.Column(db.Integer, default=3)
     round_resolved = db.Column(db.Boolean, default=False)
     hand_count_snapshot = db.Column(db.Text, default='{}')
+    round_started_at = db.Column(db.DateTime, nullable=True)
 
 class BokaGamePlayer(db.Model):
     """搏卡一局中的玩家状态"""
