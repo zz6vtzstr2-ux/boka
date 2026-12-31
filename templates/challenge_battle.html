@@ -76,7 +76,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 6px;
-      padding: 6px 12px;
+      padding: 6px 8px;
       background: rgba(245,237,218,0.92);
       backdrop-filter: blur(6px);
       z-index: 30;
@@ -124,17 +124,17 @@
       gap: 10px;
     }
     .side .player-head img {
-      width: 40px;
-      height: 40px;
+      width: 50px;
+      height: 50px;
       border-radius: 10px;
-      border: 2px solid #5bb8e8;
-      box-shadow: 0 0 0 3px rgba(91,184,232,0.4);
+      border: 2px solid #e8c8d0;
+      box-shadow: 0 0 0 3px rgba(232,200,208,0.5);
       background: #fff;
       object-fit: cover;
     }
     .ai-avatar-placeholder {
-      height: 40px;
-      min-width: 40px;
+      height: 50px;
+      min-width: 50px;
       border-radius: 10px;
       border: 2px solid #e8c8d0;
       box-shadow: 0 0 0 3px rgba(232,200,208,0.5);
@@ -340,7 +340,7 @@
       background: #ffffff;
     }
     .my-hand-area {
-      padding: 4px 16px 12px 16px;
+      padding: 4px 12px 12px 12px;
       display: flex;
       flex-direction: column;
       background: rgba(255,255,255,0.94);
@@ -370,14 +370,14 @@
       padding: 6px 16px;
       min-height: 56px;
     }
-    .my-avatar-block {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      flex-shrink: 0;
-      width: 64px;
+    .my-avatar-block img {
+      width: 50px;
+      height: 50px;
+      border-radius: 10px;
+      border: 2px solid #5bb8e8;
+      box-shadow: 0 0 0 3px rgba(91,184,232,0.4);
+      background: #fff;
+      object-fit: cover;
     }
     .my-avatar-block img {
       width: 44px;
@@ -558,15 +558,8 @@
     .record-table .r-lose { color: #d9534f; font-weight: bold; }
     .record-table .r-draw { color: #999; font-weight: bold; }
 
-    .toast {
-      position: fixed; top: 88%; left: 50%;
-      transform: translate(-50%, -50%) scale(0.9);
-      background: rgba(44,110,90,0.95); color: #fff;
-      padding: 14px 24px; border-radius: 14px; font-size: 15px;
-      font-weight: bold; opacity: 0; transition: opacity 0.3s, transform 0.3s;
-      pointer-events: none; z-index: 999;
-    }
-    .toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .toast { position: fixed; right: 20px; bottom: 100px; background: rgba(44,110,90,0.95); color: #fff; padding: 12px 22px; border-radius: 14px; font-size: 15px; font-weight: bold; opacity: 0; transform: translateY(20px); transition: opacity 0.3s, transform 0.3s; pointer-events: none; z-index: 999; }
+    .toast.show { opacity: 1; transform: translateY(0); }
 
     .result-title-row {
       display: flex;
@@ -684,7 +677,7 @@
   </div>
 
   <div class="arena">
-    <div class="side ai">
+    <div class="side ai" style="margin-top: 5px;">
       <div class="player-head" onclick="showAIToast()" style="cursor:pointer;">
         <img src="/static/cards/{{ ai_hero }}.PNG" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
         <div class="ai-avatar-placeholder" style="display:none;">第{{ level }}关</div>
@@ -710,7 +703,7 @@
         <img src="/static/avatars/{{ username }}.jpg" alt="">
         <div class="pname">{{ nickname }}</div>
       </div>
-      <div class="combo-info" id="comboInfo"></div>
+      <div class="combo-info" id="comboInfo">请选择卡牌</div>
       <button class="play-square-btn" id="playBtn" onclick="submitPlay()" disabled>出战</button>
     </div>
     <div class="my-hand-area">
@@ -831,7 +824,7 @@
     }
 
     function showAIToast() {
-      showToast('电脑玩家没有资料哦~');
+      showToast('这是电脑玩家，没有资料哦~');
     }
     function showProfile(username) {
       const iframe = document.getElementById('profileIframe');
