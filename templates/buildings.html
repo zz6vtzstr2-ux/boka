@@ -388,7 +388,28 @@
       border: none;
       background: #e8e0cc;
     }
-  
+
+    @media (min-width: 768px) {
+      .container { max-width: none; }
+      .buildings-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 12px;
+      }
+      .buildings-grid .building { margin-bottom: 0; }
+      .buildings-grid .slot-area {
+        flex-direction: column;
+        overflow-x: hidden;
+        overflow-y: auto;
+        max-height: 400px;
+      }
+      .buildings-grid .slot {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 5 / 3;
+      }
+    }
+    
   </style>
 </head>
 <body>
@@ -420,6 +441,7 @@
       </div>
     </div>
 
+    <div class="buildings-grid">
     {% for b in buildings %}
     <div class="building b{{ b.bid }}">
       <div class="building-header">
@@ -495,7 +517,7 @@
       </div>
     </div>
     {% endfor %}
-  </div>
+    </div>
 
   <div class="toast" id="toast">
     <span id="toastText"></span>
