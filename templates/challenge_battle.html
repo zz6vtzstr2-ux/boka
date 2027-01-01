@@ -283,9 +283,9 @@
     }
 
     .hero-card.selected .oval-wrap {
-      outline: 3px solid #2196f3;
-      outline-offset: -3px;
-      box-shadow: inset 0 0 16px rgba(33,150,243,0.7), 0 3px 8px rgba(0,0,0,0.2);
+      outline: 5px solid #b85a6a;
+      outline-offset: -5px;
+      box-shadow: 0 0 0 5px rgba(184,90,106,0.35), 0 3px 8px rgba(0,0,0,0.2);
     }
 
     .hero-card.winner .oval-wrap {
@@ -1378,7 +1378,7 @@
       window.location.href = '/challenge';
     }
 
-    // 手牌区空白 → 取消选择（挂在整个 .my-hand-area 上，排除点到卡牌）
+    // 手牌区空白 → 取消选择
     document.querySelector('.my-hand-area').addEventListener('click', (e) => {
       if (e.target.closest('.hero-card')) return;
       if (myReady.length > 0) {
@@ -1386,6 +1386,18 @@
         renderHand();
         updateComboInfo();
         updatePlayBtn();
+      }
+    });
+
+    // ★ 亮卡区空白 → 取消选择（挑战的出牌区 id 是 myPlayed）
+    document.getElementById('myPlayed').addEventListener('click', (e) => {
+      if (e.target.id === 'myPlayed') {
+        if (myReady.length > 0) {
+          myReady = [];
+          renderHand();
+          updateComboInfo();
+          updatePlayBtn();
+        }
       }
     });
 
