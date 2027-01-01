@@ -277,9 +277,7 @@
       transform: none;
     }
     .search-input {
-      flex: 1;
-      min-width: 100px;
-      max-width: 220px;
+      flex: 0 0 200px;
       padding: 10px 14px;
       border-radius: 12px;
       border: 1px solid #d8d0bc;
@@ -336,8 +334,8 @@
           <button class="sort-rank active" onclick="sortBy('rank', this)">座次</button>
           <button class="sort-atk" onclick="sortBy('atk', this)">攻击</button>
           <button class="sort-def" onclick="sortBy('def', this)">防御</button>
+          <input type="text" class="search-input" id="searchInput" placeholder="搜索英雄名称/绰号..." oninput="onSearch()">
         </div>
-        <input type="text" class="search-input" id="searchInput" placeholder="搜索英雄名称/绰号..." oninput="onSearch()">
       </div>
     </div>
 
