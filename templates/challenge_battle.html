@@ -1378,7 +1378,7 @@
       window.location.href = '/challenge';
     }
 
-    // 手牌区空白 → 取消选择
+    // ① 手牌区（含"手牌 X"标签行）
     document.querySelector('.my-hand-area').addEventListener('click', (e) => {
       if (e.target.closest('.hero-card')) return;
       if (myReady.length > 0) {
@@ -1389,7 +1389,7 @@
       }
     });
 
-    // ★ 亮卡区空白 → 取消选择（挑战的出牌区 id 是 myPlayed）
+    // ② 亮卡区（id=myPlayed）
     document.getElementById('myPlayed').addEventListener('click', (e) => {
       if (e.target.id === 'myPlayed') {
         if (myReady.length > 0) {
