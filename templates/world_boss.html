@@ -915,10 +915,14 @@
     /* ===== PC 端：铺满 + 卡组 5 张一行不滚动 ===== */
     @media (min-width: 768px) {
       .container { max-width: none; }
-      .deck-cards, .battle-cards { flex-wrap: nowrap; overflow-x: visible; }
+      .deck-cards, .battle-cards {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 10px;
+        overflow-x: visible;
+      }
       .deck-cards .card-pair-wrap,
       .battle-cards .card-pair-wrap {
-        flex: 1 1 0;
         width: auto;
         max-width: none;
         min-width: 0;
