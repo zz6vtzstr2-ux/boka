@@ -1378,14 +1378,16 @@
       window.location.href = '/challenge';
     }
 
-    // ★ document 级 click 委托：手牌区空白 / 亮卡区空白 → 取消选择
+    // ★ document 级 click 委托：底部信息区 / 手牌区 / 亮卡区 空白 → 取消选择
     document.addEventListener('click', (e) => {
       if (myReady.length === 0) return;
 
       if (e.target.closest('.hero-card')) return;
+      if (e.target.closest('button')) return;
+      if (e.target.closest('.my-avatar-block')) return;
 
-      // 手牌区空白
-      if (e.target.closest('.my-hand-area')) {
+      // 底部整块（.ready-row + .my-hand-area 里的任何空白 / 文字）
+      if (e.target.closest('.bottom-area')) {
         myReady = [];
         renderHand();
         updateComboInfo();
