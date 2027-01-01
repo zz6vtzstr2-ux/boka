@@ -175,6 +175,35 @@
     .btn:hover { transform: translateY(-2px); background: #4aa8d8; }
 
     .error { color: #c97b7b; font-size: 14px; margin: 8px 0; }
+  
+    @media (min-width: 768px) {
+      .container { max-width: none; }
+      .panel:has(.data-tabs) {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+      }
+      .panel:has(.data-tabs) .panel-title { grid-column: 1 / -1; }
+      .panel:has(.data-tabs) .data-tabs { display: none; }
+      .panel:has(.data-tabs) .data-content { display: block; }
+      .panel:has(.data-tabs) #data-boka::before {
+        content: "搏卡"; display: block; font-size: 15px; font-weight: bold;
+        color: #8a6d1f; margin-bottom: 10px; letter-spacing: 2px;
+      }
+      .panel:has(.data-tabs) #data-challenge::before {
+        content: "个人挑战"; display: block; font-size: 15px; font-weight: bold;
+        color: #8a6d1f; margin-bottom: 10px; letter-spacing: 2px;
+      }
+      .panel:has(.data-tabs) #data-boss::before {
+        content: "世界Boss"; display: block; font-size: 15px; font-weight: bold;
+        color: #8a6d1f; margin-bottom: 10px; letter-spacing: 2px;
+      }
+      .panel:has(.data-tabs) .data-content + .data-content {
+        border-left: 1px solid #e8e0cc;
+        padding-left: 20px;
+      }
+    }
+  
   </style>
 </head>
 <body>
