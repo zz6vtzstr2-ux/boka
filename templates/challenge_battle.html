@@ -283,9 +283,9 @@
     }
 
     .hero-card.selected .oval-wrap {
-      outline: 5px solid #b85a6a;
-      outline-offset: -5px;
-      box-shadow: 0 0 0 5px rgba(184,90,106,0.35), 0 3px 8px rgba(0,0,0,0.2);
+      outline: 5px solid #e77;
+      outline-offset: 1px;
+      box-shadow: 0 0 0 6px rgba(238,119,119,0.4), 0 0 16px rgba(238,119,119,0.4), 0 3px 8px rgba(0,0,0,0.2);
     }
 
     .hero-card.winner .oval-wrap {
@@ -1378,26 +1378,28 @@
       window.location.href = '/challenge';
     }
 
-    // ① 手牌区（含"手牌 X"标签行）
-    document.querySelector('.my-hand-area').addEventListener('click', (e) => {
+    // ★ document 级 click 委托：手牌区空白 / 亮卡区空白 → 取消选择
+    document.addEventListener('click', (e) => {
+      if (myReady.length === 0) return;
+
       if (e.target.closest('.hero-card')) return;
-      if (myReady.length > 0) {
+
+      // 手牌区空白
+      if (e.target.closest('.my-hand-area')) {
         myReady = [];
         renderHand();
         updateComboInfo();
         updatePlayBtn();
+        return;
       }
-    });
 
-    // ② 亮卡区（id=myPlayed）
-    document.getElementById('myPlayed').addEventListener('click', (e) => {
+      // 亮卡区空白（挑战出牌区 id 是 myPlayed）
       if (e.target.id === 'myPlayed') {
-        if (myReady.length > 0) {
-          myReady = [];
-          renderHand();
-          updateComboInfo();
-          updatePlayBtn();
-        }
+        myReady = [];
+        renderHand();
+        updateComboInfo();
+        updatePlayBtn();
+        return;
       }
     });
 
