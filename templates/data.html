@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>数据排行榜 · 搏卡游戏</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "LXGW WenKai", "Microsoft YaHei", "PingFang SC", sans-serif;
+      background-color: #e8e0cc; color: #333; margin: 0; padding: 16px 16px 90px 16px; min-height: 100vh;
+    }
+    .container { max-width: 868px; margin: 0 auto; }
+
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255,255,255,0.92); border: 1px solid #d8d0bc; border-radius: 16px;
+      padding: 16px 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); margin-bottom: 16px;
+    }
+    .title-block .page-name { font-size: 28px; font-weight: bold; color: #2c3e50; letter-spacing: 4px; text-indent: 4px; }
+    .title-block .en { font-size: 12px; color: #999; letter-spacing: 2px; margin-top: 4px; text-transform: uppercase; }
+    .back-btn { background: #fce8ec; padding: 10px 20px; border-radius: 8px; border: 1px solid #e8c8d0; font-size: 15px; color: #b85a6a; text-decoration: none; white-space: nowrap; }
+    .back-btn:hover { background: #f8d8de; }
+
+    .panel { background: rgba(255,255,255,0.92); border: 1px solid #d8d0bc; border-radius: 16px; padding: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); margin-bottom: 16px; }
+    .panel-title { display: inline-block; background: #fdf6d8; color: #8a6d1f; padding: 8px 20px; border-radius: 20px; border: 1px solid #f0e0a0; font-size: 18px; font-weight: bold; letter-spacing: 3px; text-indent: 3px; margin-bottom: 16px; }
+
+    .filter-row { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+    @media (min-width: 600px) { .filter-row { flex-direction: row; align-items: center; } }
+    .filter-item { display: flex; align-items: center; gap: 8px; flex: 1; }
+    .filter-item label { font-size: 14px; font-weight: bold; color: #666; white-space: nowrap; }
+    .filter-item select { flex: 1; padding: 10px 12px; border: 1px solid #d8d0bc; border-radius: 8px; background: #fdfaf0; font-family: inherit; font-size: 14px; color: #333; outline: none; cursor: pointer; }
+    .filter-item select:disabled { background: #e0e0e0; color: #aaa; cursor: not-allowed; }
+
+    .data-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      width: 100%;
+    }
+    .data-tabs button {
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 10px 6px;
+      border: 1px solid #d8d0bc;
+      border-radius: 12px;
+      cursor: pointer;
+      background: #fdfaf0;
+      color: #4a4a4a;
+      font-size: 14px;
+      font-weight: bold;
+      font-family: inherit;
+      letter-spacing: 1px;
+      transition: transform 0.15s, background 0.15s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .data-tabs button.active {
+      background: #5bb8e8;
+      color: #fff;
+      border-color: #5bb8e8;
+      box-shadow: 0 2px 6px rgba(91,184,232,0.3);
+    }
+
+    /* 手机：只显示 active panel */
+    .data-panel-single { display: none; }
+    .data-panel-single.active { display: block; }
+    .data-panel-title { display: none; }
+
+    .table-wrap {
+      overflow-x: auto;
+      width: 100%;
+      -webkit-overflow-scrolling: touch;
+    }
+    table {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    th, td {
+      padding: 12px 8px;
+      text-align: center;
+      border-bottom: 1px solid #f0e8d0;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    th { color: #888; font-weight: bold; cursor: pointer; user-select: none; }
+    th:hover { color: #b85a6a; }
+    th.sort-asc::after { content: " ▲"; font-size: 10px; }
+    th.sort-desc::after { content: " ▼"; font-size: 10px; }
+
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      background: rgba(255,255,255,0.95);
+      z-index: 1;
+      border-right: 1px solid #f0e8d0;
+      text-align: left;
+      width: 105px;
+      min-width: 105px;
+    }
+    th:not(.sticky-col), td:not(.sticky-col) {
+      width: 85px;
+      min-width: 85px;
+    }
+    td img {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      vertical-align: middle;
+      margin-right: 6px;
+      object-fit: cover;
+      border: 1px solid #e0d8c0;
+      cursor: pointer;
+    }
+    td .name-text { color: #2c3e50; text-decoration: none; font-weight: bold; cursor: pointer; }
+    td .name-text:hover { color: #b85a6a; }
+    .val-col { font-weight: bold; color: #b85a6a; }
+
+    /* PC 端 3 栏 */
+    @media (min-width: 768px) {
+      .container { max-width: none; }
+      .data-tabs { display: none; }
+      .data-panels {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+      }
+      .data-panel-single {
+        display: block !important;
+        min-width: 0;
+      }
+      .data-panel-single + .data-panel-single {
+        border-left: 1px solid #e8e0cc;
+        padding-left: 20px;
+      }
+      .data-panel-title {
+        display: block;
+        font-size: 15px;
+        font-weight: bold;
+        color: #8a6d1f;
+        margin-bottom: 10px;
+        letter-spacing: 2px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="title-block"><div class="page-name">数据排行榜</div><div class="en">Data Rank</div></div>
+      <a href="/" class="back-btn">返回主页</a>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">数据筛选</div>
+      <div class="filter-row">
+        <div class="filter-item">
+          <label>时间</label>
+          <select id="yearSelect">
+            <option value="all">总数据</option>
+          </select>
+        </div>
+        <div class="filter-item">
+          <label>月份</label>
+          <select id="monthSelect" disabled>
+            <option value="all">全部月份</option>
+          </select>
+        </div>
+        <div class="filter-item">
+          <label>周次</label>
+          <select id="weekSelect" disabled>
+            <option value="all">全月</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="data-tabs">
+        <button class="active" onclick="showMode('boka', this)">搏卡</button>
+        <button onclick="showMode('challenge', this)">个人挑战</button>
+        <button onclick="showMode('boss', this)">世界 Boss</button>
+      </div>
+
+      <div class="data-panels">
+        <div class="data-panel-single active" data-mode="boka">
+          <div class="data-panel-title">搏卡</div>
+          <div class="table-wrap"><table>
+            <thead><tr id="tableHeader-boka"></tr></thead>
+            <tbody id="rankBody-boka"></tbody>
+          </table></div>
+        </div>
+        <div class="data-panel-single" data-mode="challenge">
+          <div class="data-panel-title">个人挑战</div>
+          <div class="table-wrap"><table>
+            <thead><tr id="tableHeader-challenge"></tr></thead>
+            <tbody id="rankBody-challenge"></tbody>
+          </table></div>
+        </div>
+        <div class="data-panel-single" data-mode="boss">
+          <div class="data-panel-title">世界 Boss</div>
+          <div class="table-wrap"><table>
+            <thead><tr id="tableHeader-boss"></tr></thead>
+            <tbody id="rankBody-boss"></tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let rawDataMap = { boka: [], challenge: [], boss: [] };
+    let sortState = {
+      boka: { col: null, asc: false },
+      challenge: { col: null, asc: false },
+      boss: { col: null, asc: false }
+    };
+    const MODES = ['boka', 'challenge', 'boss'];
+
+    const yearSelect = document.getElementById('yearSelect');
+    const monthSelect = document.getElementById('monthSelect');
+    const weekSelect = document.getElementById('weekSelect');
+    const now = new Date();
+
+    for (let y = now.getFullYear(); y >= 2026; y--) {
+      const opt = document.createElement('option');
+      opt.value = y; opt.textContent = y + '年';
+      yearSelect.appendChild(opt);
+    }
+
+    function rebuildMonthOptions() {
+      const y = parseInt(yearSelect.value);
+      monthSelect.innerHTML = '<option value="all">全部月份</option>';
+      let startM = (y === 2026) ? 11 : 1;
+      let endM = (y === now.getFullYear()) ? now.getMonth() + 1 : 12;
+      for (let m = startM; m <= endM; m++) {
+        const opt = document.createElement('option');
+        opt.value = m; opt.textContent = m + '月';
+        monthSelect.appendChild(opt);
+      }
+    }
+
+    function rebuildWeekOptions() {
+      const y = parseInt(yearSelect.value);
+      const m = parseInt(monthSelect.value);
+      if (monthSelect.value === 'all') return;
+      weekSelect.innerHTML = '<option value="all">全月</option>';
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const mondays = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        if (new Date(y, m - 1, d).getDay() === 1) mondays.push(d);
+      }
+      for (let w = 1; w <= mondays.length; w++) {
+        const startDay = mondays[w - 1];
+        const endDate = new Date(y, m - 1, startDay + 6);
+        const endMonth = endDate.getMonth() + 1;
+        const endDay = endDate.getDate();
+        const opt = document.createElement('option');
+        opt.value = w;
+        opt.textContent = `第${w}周（${m}.${String(startDay).padStart(2, '0')}-${endMonth}.${String(endDay).padStart(2, '0')}）`;
+        weekSelect.appendChild(opt);
+      }
+    }
+
+    yearSelect.addEventListener('change', () => {
+      if (yearSelect.value === 'all') {
+        monthSelect.value = 'all'; monthSelect.disabled = true;
+        weekSelect.value = 'all'; weekSelect.disabled = true;
+      } else {
+        rebuildMonthOptions();
+        monthSelect.disabled = false;
+        weekSelect.value = 'all'; weekSelect.disabled = true;
+      }
+      loadRank();
+    });
+
+    monthSelect.addEventListener('change', () => {
+      if (monthSelect.value === 'all') {
+        weekSelect.value = 'all'; weekSelect.disabled = true;
+      } else {
+        rebuildWeekOptions();
+        weekSelect.disabled = false;
+      }
+      loadRank();
+    });
+
+    weekSelect.addEventListener('change', loadRank);
+
+    function showMode(m, btn) {
+      document.querySelectorAll('.data-tabs button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.data-panel-single').forEach(p => {
+        p.classList.toggle('active', p.dataset.mode === m);
+      });
+    }
+
+    function renderHeader(m) {
+      const header = document.getElementById(`tableHeader-${m}`);
+      if (!header) return;
+      let html = `<th class="sticky-col" style="cursor:default;">玩家</th>`;
+      if (m === 'boka') {
+        html += `<th onclick="sortData('boka','value')" id="th-boka-value">积分</th><th onclick="sortData('boka','games')" id="th-boka-games">场次</th>`;
+      } else if (m === 'challenge') {
+        html += `<th onclick="sortData('challenge','value')" id="th-challenge-value">最高关卡</th><th onclick="sortData('challenge','winrate')" id="th-challenge-winrate">胜率</th><th onclick="sortData('challenge','games')" id="th-challenge-games">场次</th>`;
+      } else if (m === 'boss') {
+        html += `<th onclick="sortData('boss','value')" id="th-boss-value">伤害</th><th onclick="sortData('boss','games')" id="th-boss-games">次数</th>`;
+      }
+      header.innerHTML = html;
+      updateSortArrows(m);
+    }
+
+    function sortData(m, col) {
+      if (sortState[m].col === col) sortState[m].asc = !sortState[m].asc;
+      else { sortState[m].col = col; sortState[m].asc = false; }
+      updateSortArrows(m);
+      renderTable(m);
+    }
+
+    function updateSortArrows(m) {
+      document.querySelectorAll(`#tableHeader-${m} th`).forEach(th => th.classList.remove('sort-asc', 'sort-desc'));
+      if (!sortState[m].col) return;
+      const targetTh = document.getElementById(`th-${m}-${sortState[m].col}`);
+      if (targetTh) targetTh.classList.add(sortState[m].asc ? 'sort-asc' : 'sort-desc');
+    }
+
+    function buildTr(m, r) {
+      const tr = document.createElement('tr');
+      tr.dataset.username = r.username;
+      const isAI = r.username.startsWith('ai_');
+      const avatarSrc = isAI ? `/static/cards/${r.nickname}.PNG` : `/static/avatars/${r.username}.jpg`;
+      const avatarHtml = isAI
+        ? `<img src="${avatarSrc}" onerror="this.remove()">`
+        : `<img src="${avatarSrc}" onclick="showProfile('${r.username}')" onerror="this.remove()">`;
+      const nameHtml = isAI
+        ? `<span class="name-text">${r.nickname}</span>`
+        : `<span class="name-text" onclick="showProfile('${r.username}')">${r.nickname}</span>`;
+      let tds = `<td class="sticky-col">${avatarHtml} ${nameHtml}</td>`;
+      if (m === 'boka') {
+        tds += `<td class="val-col">${r.value > 0 ? '+' : ''}${r.value || 0}</td><td>${r.games || 0}</td>`;
+      } else if (m === 'challenge') {
+        const wr = r.games ? ((r.wins / r.games) * 100).toFixed(1) + '%' : '0%';
+        tds += `<td class="val-col">${r.value || 0}</td><td>${wr}</td><td>${r.games || 0}</td>`;
+      } else if (m === 'boss') {
+        tds += `<td class="val-col">${r.value || 0}</td><td>${r.games || 0}</td>`;
+      }
+      tr.innerHTML = tds;
+      return tr;
+    }
+
+    function renderTable(m) {
+      const body = document.getElementById(`rankBody-${m}`);
+      if (!body) return;
+      if (rawDataMap[m].length === 0) {
+        body.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#aaa; padding:20px;">该时间段暂无数据</td></tr>';
+        return;
+      }
+      let sortedData = [...rawDataMap[m]];
+      if (sortState[m].col) {
+        sortedData.sort((a, b) => {
+          let va = a[sortState[m].col];
+          let vb = b[sortState[m].col];
+          if (sortState[m].col === 'winrate') {
+            va = a.games ? (a.wins / a.games) : 0;
+            vb = b.games ? (b.wins / b.games) : 0;
+          }
+          if (va === undefined) va = 0;
+          if (vb === undefined) vb = 0;
+          return sortState[m].asc ? va - vb : vb - va;
+        });
+      }
+      const existingMap = new Map();
+      body.querySelectorAll('tr[data-username]').forEach(tr => {
+        existingMap.set(tr.dataset.username, tr);
+      });
+      const needRebuild = existingMap.size !== sortedData.length
+        || sortedData.some(r => !existingMap.has(r.username));
+      if (needRebuild) {
+        body.innerHTML = '';
+        sortedData.forEach(r => body.appendChild(buildTr(m, r)));
+      } else {
+        sortedData.forEach(r => {
+          const tr = existingMap.get(r.username);
+          if (tr) body.appendChild(tr);
+        });
+      }
+    }
+
+    async function loadRank() {
+      const year = yearSelect.value;
+      const month = monthSelect.value;
+      const week = weekSelect.value;
+      const params = new URLSearchParams({ year, month, week });
+
+      await Promise.all(MODES.map(async (m) => {
+        const body = document.getElementById(`rankBody-${m}`);
+        if (!body) return;
+        body.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#aaa; padding:20px;">加载中...</td></tr>';
+        try {
+          const res = await fetch(`/data/${m}?${params.toString()}`);
+          const data = await res.json();
+          rawDataMap[m] = data.ranks || [];
+          renderHeader(m);
+          renderTable(m);
+        } catch (e) {
+          body.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#b85a6a; padding:20px;">网络异常</td></tr>';
+        }
+      }));
+    }
+
+    function showProfile(username) {
+      if (username.startsWith('ai_')) return;
+      const iframe = document.getElementById('profileIframe');
+      iframe.src = 'about:blank';
+      setTimeout(() => { iframe.src = '/user/' + username; }, 10);
+      document.getElementById('profileModal').style.display = 'flex';
+    }
+
+    // 默认：当前年、当前月、全月
+    yearSelect.value = now.getFullYear();
+    rebuildMonthOptions();
+    monthSelect.disabled = false;
+    monthSelect.value = now.getMonth() + 1;
+    rebuildWeekOptions();
+    weekSelect.disabled = false;
+    weekSelect.value = 'all';
+    loadRank();
+  </script>
+
+  <div id="profileModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.6); z-index:9999; justify-content:center; align-items:center;">
+    <div style="background:#e8e0cc; width:95%; max-width:500px; height:85vh; border-radius:20px; border:4px double #f0e0a0; position:relative; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,0.5); display:flex; flex-direction:column;">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#fffdf5; border-bottom:1px solid #d8d0bc; z-index:10;">
+        <h3 style="margin:0; color:#8a6d1f; font-size:22px;">玩家资料</h3>
+        <button onclick="document.getElementById('profileModal').style.display='none'" style="background:#fce8ec; color:#b85a6a; border:1px solid #e8c8d0; padding:8px 24px; border-radius:8px; font-size:16px; font-weight:bold; font-family:inherit; cursor:pointer;">关闭</button>
+      </div>
+      <iframe id="profileIframe" src="" style="flex:1; width:100%; border:none; background:#e8e0cc;"></iframe>
+    </div>
+  </div>
+</body>
+</html>
