@@ -133,6 +133,36 @@
     td .name-text { color: #2c3e50; text-decoration: none; font-weight: bold; cursor: pointer; }
     td .name-text:hover { color: #b85a6a; }
     .val-col { font-weight: bold; color: #b85a6a; }
+ 
+  .data-panel-title {
+  font-size: 15px;
+  font-weight: bold;
+  color: #8a6d1f;
+  margin-bottom: 10px;
+  letter-spacing: 2px;
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .container { max-width: none; }
+  .data-tabs { display: none; }
+  .data-panels {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  .data-panel-single {
+    min-width: 0;
+  }
+  .data-panel-single + .data-panel-single {
+    border-left: 1px solid #e8e0cc;
+    padding-left: 20px;
+  }
+  .data-panel-title {
+    display: block;
+  }
+}
+  
   </style>
 </head>
 <body>
@@ -172,18 +202,29 @@
         <button onclick="showMode('challenge', this)">个人挑战</button>
         <button onclick="showMode('boss', this)">世界 Boss</button>
       </div>
-      
-      <div class="data-title" id="modeTitle">搏卡总榜</div>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr id="tableHeader"></tr>
-          </thead>
-          <tbody id="rankBody">
-            <tr><td colspan="5" style="text-align:center; color:#aaa;">加载中...</td></tr>
-          </tbody>
-        </table>
+      <div class="data-panels">
+        <div class="data-panel-single" data-mode="boka">
+          <div class="data-panel-title">搏卡</div>
+          <div class="table-wrap"><table>
+            <thead><tr id="tableHeader-boka"></tr></thead>
+            <tbody id="rankBody-boka"></tbody>
+          </table></div>
+        </div>
+        <div class="data-panel-single" data-mode="challenge">
+          <div class="data-panel-title">个人挑战</div>
+          <div class="table-wrap"><table>
+            <thead><tr id="tableHeader-challenge"></tr></thead>
+            <tbody id="rankBody-challenge"></tbody>
+          </table></div>
+        </div>
+        <div class="data-panel-single" data-mode="boss">
+          <div class="data-panel-title">世界 Boss</div>
+          <div class="table-wrap"><table>
+            <thead><tr id="tableHeader-boss"></tr></thead>
+            <tbody id="rankBody-boss"></tbody>
+          </table></div>
+        </div>
       </div>
     </div>
   </div>
