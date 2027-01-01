@@ -229,6 +229,22 @@ def payout_boka_month(month_key, month_count):
     if not all_users:
         return
 
+    # 计算当月的起止时间（每月 1 号 6 点为界）
+    year, month = map(int, month_key.split('-'))
+    month_start = datetime(year, month, 1, 6, 0, 0)
+    if month == 12:
+        month_end = datetime(year + 1, 1, 1, 6, 0, 0)
+    else:
+        month_end = datetime(year, month + 1, 1, 6, 0, 0)
+
+    # 本月真正参与过的玩家（有 BokaGameRecord）
+    participant_usernames = set(
+        r.username for r in BokaGameRecord.query.filter(
+            BokaGameRecord.played_at >= month_start,
+            BokaGameRecord.played_at < month_end,
+        ).all()
+    )
+
     first_reward = BOKA_MONTH_REWARD_BASE + max(0, month_count - 1) * BOKA_MONTH_REWARD_STEP
     top_user = all_users[0] if all_users else None
     top_name = (top_user.nickname or top_user.username) if top_user else "无"
@@ -236,27 +252,30 @@ def payout_boka_month(month_key, month_count):
     now = datetime.now()
 
     participant_ids = set()
-    for idx, u in enumerate(all_users[:20], start=1):
-        if u.score <= 0:
-            continue
+
+    # 前 20 名：参与 + score > 0
+    ranked_users = [u for u in all_users if u.username in participant_usernames and (u.score or 0) > 0]
+    for idx, u in enumerate(ranked_users[:20], start=1):
         participant_ids.add(u.id)
         ratio = BOKA_MONTH_REWARD_RATIO.get(idx, 0)
         if ratio <= 0:
             continue
-        g, s, c = _split_gold_to_gs_copper(first_reward * ratio)
-        reward_str = _format_reward_str(g, s, c)
+        gold = int(first_reward * ratio)
         db.session.add(Mail(
             user_id=u.id,
             title=f"{month_key} Boka 月战报",
             content=f"{month_key} 赛季结果：\n"
                     f"全服第1名：{top_name}（{top_score} 积分）。\n"
-                    f"你排名第 {idx} 名，获得 {reward_str}。",
-            gold=g, silver=s, copper=c, materials=0,
+                    f"你排名第 {idx} 名，获得 {gold} 金币。",
+            gold=gold, materials=0,
             is_read=False, is_claimed=False, created_at=now,
         ))
 
-    for u in all_users[20:]:
-        if u.score <= 0:
+    # 其他参与者：没进前 20，或 score ≤ 0
+    for u in all_users:
+        if u.username not in participant_usernames:
+            continue
+        if u.id in participant_ids:
             continue
         participant_ids.add(u.id)
         db.session.add(Mail(
@@ -264,11 +283,12 @@ def payout_boka_month(month_key, month_count):
             title=f"{month_key} Boka 月战报",
             content=f"{month_key} 赛季结果：\n"
                     f"全服第1名：{top_name}（{top_score} 积分）。\n"
-                    f"你的积分：{u.score}，未进入前 20 名。",
+                    f"你的积分：{u.score or 0}，未进入前 20 名。",
             gold=0, materials=0,
             is_read=False, is_claimed=False, created_at=now,
         ))
 
+    # 未参与
     for u in all_users:
         if u.id in participant_ids:
             continue
@@ -282,6 +302,7 @@ def payout_boka_month(month_key, month_count):
             is_read=False, is_claimed=False, created_at=now,
         ))
 
+    # 冠军月份
     if top_user and top_score > 0:
         try:
             champion_months = top_user.get_champion_months()
