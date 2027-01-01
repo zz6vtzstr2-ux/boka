@@ -1507,15 +1507,17 @@
       }
     }
 
-    // ★ document 级 click 委托：手牌区空白 / 亮卡区空白 → 取消选择
+    // ★ document 级 click 委托：底部信息区 / 手牌区 / 亮卡区 空白 → 取消选择
     document.addEventListener('click', (e) => {
       if (myReady.length === 0) return;
 
-      // 点卡牌本身 → 不处理（卡的 onclick 已处理）
+      // 排除卡牌、按钮、头像（这些有自己的 onclick）
       if (e.target.closest('.hero-card')) return;
+      if (e.target.closest('button')) return;
+      if (e.target.closest('.my-avatar-block')) return;
 
-      // 手牌区空白（.my-hand-area 内任何非卡元素，含"手牌 X"标签、卡间隙、上下 padding）
-      if (e.target.closest('.my-hand-area')) {
+      // 底部整块（.ready-row + .my-hand-area 里的任何非元素空白 / 文字）
+      if (e.target.closest('.bottom-area')) {
         myReady = [];
         renderHand();
         updateComboInfo();
@@ -1523,7 +1525,7 @@
         return;
       }
 
-      // 亮卡区空白（点击元素是 #play-myArea 本身）
+      // 亮卡区空白（#play-myArea 本身）
       if (e.target.id === 'play-myArea') {
         myReady = [];
         renderHand();
