@@ -120,6 +120,16 @@
       .room-code { font-size: 16px; }
       .room-btn { padding: 6px 12px; font-size: 13px; }
     }
+  
+    @media (min-width: 768px) {
+      .container { max-width: none; }
+      .room-players {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+    }
+  
   </style>
 </head>
 <body>
