@@ -305,7 +305,7 @@
     /* ===== PC 端：铺满 + 一行 6 张 ===== */
     @media (min-width: 768px) {
       .container { max-width: none; }
-      .card-grid { grid-template-columns: repeat(6, 1fr); gap: 16px; }
+      .card-grid { grid-template-columns: repeat(5, 1fr); gap: 16px; }
     }
   
   </style>
@@ -492,7 +492,6 @@
     }
 
     async function confirmPick() {
-      if (selectedCards.length === 0) { showToast('请至少选 1 张卡'); return; }
       const res = await fetch('/world_boss/deck/save', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
