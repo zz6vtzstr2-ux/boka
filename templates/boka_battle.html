@@ -102,9 +102,9 @@
     .hero-card .def-orb { right: -4px; background: radial-gradient(circle at 30% 30%, #8bc0e8, #4a7db8); border: 2px solid #2a4a7a; }
     .hero-card .card-name { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: bold; color: #4a4a4a; white-space: nowrap; }
     .hero-card.selected .oval-wrap {
-      outline: 5px solid #b85a6a;
-      outline-offset: -5px;
-      box-shadow: 0 0 0 5px rgba(184,90,106,0.35), 0 3px 8px rgba(0,0,0,0.2);
+      outline: 5px solid #e77;
+      outline-offset: 1px;
+      box-shadow: 0 0 0 6px rgba(238,119,119,0.4), 0 0 16px rgba(238,119,119,0.4), 0 3px 8px rgba(0,0,0,0.2);
     }
     .hero-card.winner .oval-wrap { border-color: #f5c542; box-shadow: 0 0 12px #f5c542, 0 0 24px rgba(245,197,66,0.6); }
     .hero-card.loser .oval-wrap { opacity: 0.5; filter: grayscale(0.5); }
@@ -1507,25 +1507,29 @@
       }
     }
 
-    // 手牌区空白 → 取消选择（挂在整个 .my-hand-area 上，排除点到卡牌）
-    document.querySelector('.my-hand-area').addEventListener('click', (e) => {
+    // ★ document 级 click 委托：手牌区空白 / 亮卡区空白 → 取消选择
+    document.addEventListener('click', (e) => {
+      if (myReady.length === 0) return;
+
+      // 点卡牌本身 → 不处理（卡的 onclick 已处理）
       if (e.target.closest('.hero-card')) return;
-      if (myReady.length > 0) {
+
+      // 手牌区空白（.my-hand-area 内任何非卡元素，含"手牌 X"标签、卡间隙、上下 padding）
+      if (e.target.closest('.my-hand-area')) {
         myReady = [];
         renderHand();
         updateComboInfo();
         updatePlayBtn();
+        return;
       }
-    });
 
-    document.getElementById('play-myArea').addEventListener('click', (e) => {
+      // 亮卡区空白（点击元素是 #play-myArea 本身）
       if (e.target.id === 'play-myArea') {
-        if (myReady.length > 0) {
-          myReady = [];
-          renderHand();
-          updateComboInfo();
-          updatePlayBtn();
-        }
+        myReady = [];
+        renderHand();
+        updateComboInfo();
+        updatePlayBtn();
+        return;
       }
     });
 
