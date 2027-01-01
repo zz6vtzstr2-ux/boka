@@ -1509,7 +1509,7 @@
 
     // 手牌区空白 → 取消选择（挂在整个 .my-hand-area 上，排除点到卡牌）
     document.querySelector('.my-hand-area').addEventListener('click', (e) => {
-      if (e.target.closest('.hero-card')) return;   // 点到卡牌 → 不处理
+      if (e.target.closest('.hero-card')) return;
       if (myReady.length > 0) {
         myReady = [];
         renderHand();
@@ -1518,7 +1518,6 @@
       }
     });
 
-    // 亮卡区空白 → 取消选择
     document.getElementById('play-myArea').addEventListener('click', (e) => {
       if (e.target.id === 'play-myArea') {
         if (myReady.length > 0) {
@@ -1530,7 +1529,7 @@
       }
     });
 
-    initSpectatorUI(); 
+    initSpectatorUI();
     renderHand();
     startPolling();
   </script>
