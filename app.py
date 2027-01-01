@@ -3942,32 +3942,34 @@ def calc_boka_score_change(my_score, rank, total_players, avg_score):
         return -int(-base / coef)
         
 def calc_boka_layout(n, my_username, players):
-    if n <= 1:
-        areas = {"bottom": 1}
-    elif n == 2:
-        areas = {"top": 1, "bottom": 1}
-    elif n == 3:
-        areas = {"left": 1, "right": 1, "top": 0, "bottom": 1}
-    elif n == 4:
-        areas = {"top": 1, "left": 1, "right": 1, "bottom": 1}
-    else:
-        top = 2 if n % 2 == 1 else 3
-        side_total = n - 1 - top
-        left = side_total // 2
-        right = side_total - left
-        areas = {"top": top, "left": left, "right": right, "bottom": 1}
-
+    """PC 端布局：对手尽量在顶部，超出的在两侧"""
     others = [p for p in players if p.username != my_username]
-    result = {}
-    result[my_username] = {"side": "bottom", "index": 0}
-    idx = 0
-    for side in ["top", "left", "right"]:
-        count = areas.get(side, 0)
-        for i in range(count):
-            if idx >= len(others):
-                break
-            result[others[idx].username] = {"side": side, "index": i}
-            idx += 1
+    m = len(others)
+
+    result = {my_username: {"side": "bottom", "index": 0}}
+
+    if m <= 5:
+        # 1-5 对手（2-6 人局）→ 全在顶部
+        for i, p in enumerate(others):
+            result[p.username] = {"side": "top", "index": i}
+    elif m == 6:
+        # 6 对手（7人局）→ 4 top + 1 left + 1 right
+        for i in range(4):
+            result[others[i].username] = {"side": "top", "index": i}
+        result[others[4].username] = {"side": "left", "index": 0}
+        result[others[5].username] = {"side": "right", "index": 0}
+    else:
+        # 7+ 对手 → 5 top + 剩余左右平分
+        for i in range(5):
+            result[others[i].username] = {"side": "top", "index": i}
+        remaining = others[5:]
+        left_count = (len(remaining) + 1) // 2
+        right_count = len(remaining) - left_count
+        for i in range(left_count):
+            result[remaining[i].username] = {"side": "left", "index": i}
+        for i in range(right_count):
+            result[remaining[left_count + i].username] = {"side": "right", "index": i}
+
     return result
     
 @app.route('/boka/room/<room_code>/battle')
