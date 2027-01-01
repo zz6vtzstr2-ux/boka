@@ -409,78 +409,80 @@
       color: #b85a6a;
       border: 1px solid #e8c8d0;
     }
-    
-    /* ===== ★ 电脑端专属紧凑布局 ===== */
-    @media (min-width: 768px) {
-      /* 1. 让顶部容器强制横向单行，去掉手机端的换行 */
-      .header {
-        flex-wrap: nowrap !important;
-        align-items: center !important;
-        padding-bottom: 16px !important;
-        margin-bottom: 16px !important;
-        gap: 20px !important;
-      }
 
-      /* 2. 压缩标题字体，避免占太宽 */
-      .title-block {
-        flex-shrink: 0 !important;
-      }
-      .title-block h1 {
-        font-size: 24px !important; 
-      }
+/* ===== PC 端：左右两栏 ===== */
+@media (min-width: 768px) {
+  body::before, body::after { display: none; }
 
-      /* 3. 将右侧的用户区域变成一行，并占据剩余全部宽度 */
-      .user-block {
-        flex-direction: row !important;
-        flex: 1 !important; /* 撑满剩余的横向空间 */
-        width: auto !important;
-        align-items: center !important;
-        gap: 12px !important;
-      }
+  .top-box {
+    position: static;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    top: auto;
+    left: auto;
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 868px 1fr;
+    z-index: 2;
+  }
 
-      /* 4. ★ 核心黑科技：穿透内部的两行包裹 div，让里面的元素直接排成一行 */
-      .user-block > div {
-        display: contents !important; 
-      }
+  .header {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 24px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    margin: 0;
+    border-bottom: none;
+  }
 
-      /* 5. 重新排序并微调尺寸 */
-      .user-link { order: 1; }
-      .capsule:not(.capsule-money) { order: 2; }
-      
-      /* 退出按钮放中间 */
-      .link-btn { 
-        order: 3; 
-        margin: 0 !important; 
-        padding: 6px 14px !important; 
-      }
-      
-      /* ★ 核心：给邮箱一个自动左边距，把邮箱和钱币直接推到最右侧 */
-      .mail-btn { 
-        order: 4; 
-        margin: 0 0 0 auto !important; 
-        padding: 6px 14px !important; 
-      }
-      .capsule-money { 
-        order: 5; 
-        margin: 0 !important; 
-        padding: 6px 14px !important; 
-      }
+  .title-block { order: 1; }
+  .title-block h1 { font-size: 24px; margin: 0; }
 
-      /* 6. 为了能挤在一行，统一缩小头像和文字尺寸 */
-      .user-block img { 
-        width: 40px !important; 
-        height: 40px !important; 
-      }
-      .user-block .nickname { 
-        font-size: 16px !important; 
-      }
-      .user-block .link-btn, 
-      .user-block .mail-btn, 
-      .user-block .capsule { 
-        font-size: 13px !important; 
-        white-space: nowrap !important; 
-      }
-    }
+  .user-block { display: contents; }
+  .user-block > div { display: contents; }
+
+  .user-link { order: 2; }
+  .mail-btn { order: 3; margin: 0; }
+  .capsule:not(.capsule-money) { order: 4; }
+  .capsule-money { order: 5; margin: 0; }
+  .link-btn { order: 6; margin: 0; }
+
+  .header > div, .header > a, .header > button, .header > span {
+    align-self: flex-start;
+  }
+
+  .user-block img { width: 48px; height: 48px; }
+  .user-block .nickname { font-size: 18px; }
+
+  .nav {
+    grid-column: 3;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(7, 56px);
+    gap: 12px;
+    padding: 24px;
+    align-content: start;
+    width: 100%;
+  }
+  .nav a {
+    width: 100%;
+    height: 56px;
+    font-size: 16px;
+  }
+}
     
   </style>
 </head>
