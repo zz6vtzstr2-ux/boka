@@ -289,10 +289,23 @@
       transform: translate(-50%, -50%) scale(1);
     }
 
-    /* ===== PC 端：铺满 + 一行 6 张 ===== */
+    .search-input {
+      flex: 0 0 200px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid #d8d0bc;
+      background: #fff;
+      font-size: 16px;
+      font-family: inherit;
+      color: #4a4a4a;
+    }
+    .search-input:focus { outline: none; border-color: #5bb8e8; }
+    .search-input::placeholder { color: #aaa; }
+
+    /* PC 端：铺满 + 一行 5 张 */
     @media (min-width: 768px) {
       .container { max-width: none; }
-      .card-grid { grid-template-columns: repeat(6, 1fr); gap: 16px; }
+      .card-grid { grid-template-columns: repeat(5, 1fr); gap: 16px; }
     }
     
   </style>
@@ -318,6 +331,7 @@
         <button class="sort-intel" onclick="sortBy('intel', this)">智力</button>
         <button class="sort-politics" onclick="sortBy('politics', this)">政治</button>
         <button class="sort-charm" onclick="sortBy('charm', this)">魅力</button>
+        <input type="text" class="search-input" id="searchInput" placeholder="搜索英雄名称/绰号..." oninput="onSearch()">
       </div>
     </div>
 
@@ -333,7 +347,15 @@
     const roleType = new URLSearchParams(window.location.search).get('role') || 'main';
     let selectedCard = null;
     let sortKey = 'rank';
+    let searchQuery = '';
 
+    function onSearch() {
+      searchQuery = document.getElementById('searchInput').value.trim();
+      renderGrid();
+    }
+
+    function sortBy(key, btn) {
+    
     function sortBy(key, btn) {
       sortKey = key;
       document.querySelectorAll('#sortBar button').forEach(b => b.classList.remove('active'));
@@ -343,7 +365,10 @@
 
     function renderGrid() {
       const grid = document.getElementById('cardGrid');
-      const sorted = [...ownedCards].sort((a, b) => {
+      const filtered = searchQuery
+        ? ownedCards.filter(c => c.name.includes(searchQuery) || (c.nick && c.nick.includes(searchQuery)))
+        : ownedCards;
+      const sorted = [...filtered].sort((a, b) => {
         if (sortKey === 'rank') return a.id - b.id;
         return b[sortKey] - a[sortKey];
       });
