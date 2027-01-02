@@ -309,11 +309,24 @@
           "header header"
           "user   draw"
           "result result";
-        grid-template-columns: 1fr auto;
-        gap: 16px;
+        grid-template-columns: auto 1fr;
+        grid-template-rows: auto auto 1fr;
+        gap: 12px;
+        min-height: 100vh;
       }
-      .header { grid-area: header; margin-bottom: 0; }
-      .user-bar { grid-area: user; margin-bottom: 0; }
+      .header {
+        grid-area: header;
+        padding: 10px 16px;
+        margin-bottom: 0;
+      }
+      .user-bar {
+        grid-area: user;
+        padding: 8px 16px;
+        margin-bottom: 0;
+      }
+      .user-bar .user-link img { width: 40px; height: 40px; }
+      .user-bar .nickname { font-size: 15px; }
+
       .draw-area {
         grid-area: draw;
         flex-direction: row;
@@ -321,18 +334,23 @@
         gap: 8px;
       }
       .draw-btn {
-        flex: 0 0 auto;
-        padding: 10px 14px;
+        flex: 1 1 0;
+        padding: 10px 12px;
         font-size: 14px;
         letter-spacing: 1px;
         text-indent: 1px;
       }
-      .result-area { grid-area: result; }
 
+      .result-area {
+        grid-area: result;
+        min-height: 0;
+        overflow: auto;
+      }
       .result-area .cards {
         gap: 12px;
         flex-wrap: wrap;
         justify-content: center;
+        align-content: flex-start;
       }
       .card-flip {
         flex: 0 1 calc((100% - 36px) / 4);
