@@ -87,11 +87,10 @@
     .confirm-btns { display: flex; gap: 10px; }
     .confirm-btn { flex: 1; padding: 12px; border: none; border-radius: 12px; font-size: 15px; font-weight: bold; cursor: pointer; font-family: inherit; }
   
-    /* ===== PC 端：铺满 + 玩家 3 列 + 房间号/按钮单行 ===== */
     @media (min-width: 768px) {
       .container { max-width: none; }
 
-      /* 玩家列表：一行 3 个 + 竖线分隔 */
+      /* 玩家列表: 3 列 + 竖线 */
       .player-list {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -103,30 +102,34 @@
         padding-left: 16px;
       }
 
-      /* 房间号 + 链接 + 复制 一行（用 grid，不改 HTML） */
+      /* 房间号: 胶囊(小) + 6 位码 + copy-row 一行 */
       .panel:has(.room-code-big) {
-        display: grid;
-        grid-template-columns: auto 1fr;
-        gap: 12px 16px;
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
+        gap: 12px 16px;
       }
       .panel:has(.room-code-big) .panel-title {
-        grid-column: 1 / -1;
+        flex: 0 0 auto;
         margin-bottom: 0;
       }
       .panel:has(.room-code-big) .room-code-big {
-        grid-column: 1;
+        flex: 0 0 auto;
         margin: 0;
+        font-size: 24px;
+        letter-spacing: 3px;
       }
       .panel:has(.room-code-big) .copy-row {
-        grid-column: 2;
-        margin-bottom: 0;
+        flex: 1 1 300px;
+        margin: 0;
+        min-width: 200px;
       }
       .panel:has(.room-code-big) .ready-block {
-        grid-column: 1 / -1;
+        flex: 0 0 100%;
+        margin-top: 8px;
       }
 
-      /* 所有按钮挤一行（含房主按钮和添加机器人） */
+      /* 按钮一行 */
       .ready-block {
         display: flex;
         gap: 8px;
