@@ -451,34 +451,68 @@
     }
     .confirm-btn.confirm-secondary:hover { background: #f8d8de; }
   
-  @media (min-width: 768px) {
-  .container { max-width: none; }
+    @media (min-width: 768px) {
+      .container { max-width: none; }
 
-  /* 个人信息 + 三个数据一行 */
-  .panel:has(.stats-row) {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-  .panel:has(.stats-row) .user-block {
-    margin-bottom: 0;
-    padding-bottom: 0;
-    border-bottom: none;
-    flex: 0 0 auto;
-  }
-  .panel:has(.stats-row) .stats-row {
-    flex: 1;
-    gap: 8px;
-  }
-  .panel:has(.stats-row) .stat-box { padding: 8px; }
-  .panel:has(.stats-row) .stat-box .val { font-size: 16px; }
+      /* 个人信息 + 3 数据横排 */
+      .panel:has(.stats-row) {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .panel:has(.stats-row) .user-block {
+        flex: 0 0 auto;
+        margin-bottom: 0;
+        padding-bottom: 0;
+        border-bottom: none;
+      }
+      .panel:has(.stats-row) .stats-row {
+        flex: 1;
+        gap: 8px;
+      }
+      .panel:has(.stats-row) .stat-box {
+        flex: 1;
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 6px;
+        padding: 10px;
+      }
+      .panel:has(.stats-row) .stat-box .lbl {
+        font-size: 14px;
+        margin-bottom: 0;
+      }
+      .panel:has(.stats-row) .stat-box .val {
+        font-size: 18px;
+      }
 
-  /* 卡牌放大 */
-  .deck-area .hero-card {
-    width: 140px;
-    height: 196px;
-  }
-}
+      /* 卡组行: 卡 + 开始按钮 */
+      .deck-row {
+        display: flex;
+        align-items: stretch;
+        gap: 16px;
+      }
+      .deck-area {
+        flex: 1;
+        min-height: 0;
+        padding-top: 14px;
+      }
+      .deck-area .hero-card {
+        width: 180px;
+        height: 252px;
+      }
+
+      #startBtn {
+        flex: 0 0 84px;
+        height: 84px;
+        padding: 6px;
+        font-size: 15px;
+        line-height: 1.2;
+        letter-spacing: 2px;
+        text-indent: 0;
+        white-space: normal;
+      }
+    }
   
   </style>
 </head>
@@ -522,11 +556,10 @@
         <div class="panel-title">我的卡组</div>
         <button class="small-blue-btn" onclick="editDeck()">编辑卡组</button>
       </div>
-      <div class="deck-area" id="deckArea"></div>
-    </div>
-
-    <div class="btn-row" style="margin-top: 16px;">
-      <button class="btn-main btn-blue" id="startBtn" onclick="startChallenge()" disabled>开始挑战</button>
+      <div class="deck-row">
+        <div class="deck-area" id="deckArea"></div>
+        <button class="btn-main btn-blue" id="startBtn" onclick="startChallenge()" disabled>开始<br>挑战</button>
+      </div>
     </div>
   </div>
 
