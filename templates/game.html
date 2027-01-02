@@ -483,6 +483,38 @@
     font-size: 16px;
   }
 }
+
+@media (min-width: 768px) {
+  .header {
+    justify-content: center;
+    align-items: center;
+    padding: 24px;
+  }
+  .title-block {
+    position: absolute;
+    top: 6%;
+    left: 0;
+    right: 0;
+    text-align: center;
+  }
+  .title-block h1 {
+    font-size: 44px;
+    letter-spacing: 6px;
+    text-indent: 6px;
+  }
+  .title-block .en { font-size: 14px; letter-spacing: 3px; }
+
+  /* 其他元素整体在左侧空间居中 */
+  .user-link, .mail-btn, .capsule:not(.capsule-money),
+  .capsule-money, .link-btn {
+    align-self: center;
+  }
+
+  .nav {
+    align-content: center;
+    justify-content: center;
+  }
+}
     
   </style>
 </head>
