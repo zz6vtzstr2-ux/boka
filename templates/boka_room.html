@@ -90,7 +90,6 @@
     @media (min-width: 768px) {
       .container { max-width: none; }
 
-      /* 玩家列表: 3 列 + 竖线 */
       .player-list {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -102,34 +101,32 @@
         padding-left: 16px;
       }
 
-      /* 房间号: 胶囊(小) + 6 位码 + copy-row 一行 */
-      .panel:has(.room-code-big) {
+      #actionPanel {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 12px 16px;
       }
-      .panel:has(.room-code-big) .panel-title {
+      #actionPanel .panel-title {
         flex: 0 0 auto;
         margin-bottom: 0;
       }
-      .panel:has(.room-code-big) .room-code-big {
+      #actionPanel .room-code-big {
         flex: 0 0 auto;
         margin: 0;
         font-size: 24px;
         letter-spacing: 3px;
       }
-      .panel:has(.room-code-big) .copy-row {
-        flex: 1 1 300px;
+      #actionPanel .copy-row {
+        flex: 1 1 200px;
         margin: 0;
-        min-width: 200px;
+        min-width: 150px;
       }
-      .panel:has(.room-code-big) .ready-block {
+      #actionPanel .ready-block {
         flex: 0 0 100%;
         margin-top: 8px;
       }
 
-      /* 按钮一行 */
       .ready-block {
         display: flex;
         gap: 8px;
