@@ -450,6 +450,36 @@
       border: 1px solid #e8c8d0;
     }
     .confirm-btn.confirm-secondary:hover { background: #f8d8de; }
+  
+  @media (min-width: 768px) {
+  .container { max-width: none; }
+
+  /* 个人信息 + 三个数据一行 */
+  .panel:has(.stats-row) {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .panel:has(.stats-row) .user-block {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+    flex: 0 0 auto;
+  }
+  .panel:has(.stats-row) .stats-row {
+    flex: 1;
+    gap: 8px;
+  }
+  .panel:has(.stats-row) .stat-box { padding: 8px; }
+  .panel:has(.stats-row) .stat-box .val { font-size: 16px; }
+
+  /* 卡牌放大 */
+  .deck-area .hero-card {
+    width: 140px;
+    height: 196px;
+  }
+}
+  
   </style>
 </head>
 <body>
