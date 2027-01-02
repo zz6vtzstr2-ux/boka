@@ -302,16 +302,40 @@
     .b-charm { background: #e8b8c8; }
   
     @media (min-width: 768px) {
-      .container { max-width: none; }
-      .draw-area { flex-direction: row; }
-      .draw-btn { flex: 1; }
+      .container {
+        max-width: none;
+        display: grid;
+        grid-template-areas:
+          "header header"
+          "user   draw"
+          "result result";
+        grid-template-columns: 1fr auto;
+        gap: 16px;
+      }
+      .header { grid-area: header; margin-bottom: 0; }
+      .user-bar { grid-area: user; margin-bottom: 0; }
+      .draw-area {
+        grid-area: draw;
+        flex-direction: row;
+        margin-bottom: 0;
+        gap: 8px;
+      }
+      .draw-btn {
+        flex: 0 0 auto;
+        padding: 10px 14px;
+        font-size: 14px;
+        letter-spacing: 1px;
+        text-indent: 1px;
+      }
+      .result-area { grid-area: result; }
+
       .result-area .cards {
         gap: 12px;
         flex-wrap: wrap;
         justify-content: center;
       }
       .card-flip {
-        flex: 0 1 calc((100% - 60px) / 6);
+        flex: 0 1 calc((100% - 36px) / 4);
         width: auto;
         height: auto;
         aspect-ratio: 300 / 480;
