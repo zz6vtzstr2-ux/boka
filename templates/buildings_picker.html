@@ -307,6 +307,12 @@
       .container { max-width: none; }
       .card-grid { grid-template-columns: repeat(5, 1fr); gap: 16px; }
     }
+
+@media (max-width: 767px) {
+  .sort-bar { flex-wrap: nowrap; gap: 4px; }
+  .sort-bar button { padding: 8px 4px; font-size: 12px; letter-spacing: 0; text-indent: 0; min-width: 0; }
+  .search-input { flex: 1 1 0; min-width: 0; padding: 8px 8px; font-size: 14px; }
+}
     
   </style>
 </head>
