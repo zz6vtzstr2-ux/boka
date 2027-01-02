@@ -255,6 +255,17 @@
       line-height: 1.4;
       word-break: break-all;
     }
+  
+    @media (min-width: 768px) {
+      .container { max-width: none; }
+      .card-grid { grid-template-columns: repeat(6, 1fr); gap: 16px; }
+      .top-sticky { padding: 16px 0 8px 0; margin: 0; }
+      .card-slot > div { max-width: none !important; }
+      .card-flip { max-width: none; }
+      .card-empty { max-width: none; }
+      .donate-info { max-width: none; }
+    }
+  
   </style>
 </head>
 <body>
