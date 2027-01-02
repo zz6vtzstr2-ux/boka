@@ -129,7 +129,44 @@
         gap: 8px;
       }
     }
-  
+
+@media (min-width: 768px) {
+  /* 三个数据跟头像同一行 */
+  .panel:has(.stats-row) {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .panel:has(.stats-row) .user-block {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+    flex: 0 0 auto;
+  }
+  .panel:has(.stats-row) .stats-row {
+    flex: 1;
+    gap: 8px;
+  }
+  .panel:has(.stats-row) .stat-box {
+    padding: 8px;
+  }
+  .panel:has(.stats-row) .stat-box .val {
+    font-size: 16px;
+  }
+
+  /* 房间列表玩家 3 列 + 竖线 */
+  .room-players {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px 16px;
+  }
+  .room-player-row:nth-child(3n+2),
+  .room-player-row:nth-child(3n) {
+    border-left: 1px solid #e8e0cc;
+    padding-left: 16px;
+  }
+}
+    
   </style>
 </head>
 <body>
