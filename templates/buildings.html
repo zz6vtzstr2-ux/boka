@@ -392,7 +392,6 @@
     @media (min-width: 768px) {
       .container { max-width: none; }
 
-      /* 建筑 5 列 */
       .buildings-grid {
         display: grid;
         grid-template-columns: repeat(5, 1fr);
@@ -400,7 +399,6 @@
       }
       .buildings-grid .building { margin-bottom: 0; }
 
-      /* 用户面板: 打散, total_output 胶囊进左列, 一键领取到最右 */
       .user-panel {
         display: flex;
         flex-wrap: wrap;
@@ -414,22 +412,24 @@
         margin-left: auto;
       }
 
-      /* 槽位: 保持手机端 480px 高, 主副将上下滚 */
       .buildings-grid .slot-area {
         flex-direction: column;
         overflow-x: hidden;
         overflow-y: auto;
-        max-height: 520px;
+        max-height: 620px;
         gap: 10px;
       }
       .buildings-grid .slot {
         width: 100%;
-        height: 480px;
+        height: auto;
         aspect-ratio: auto;
         flex-shrink: 0;
       }
+      .buildings-grid .slot .img-wrap {
+        aspect-ratio: 300 / 480;
+        flex: none;
+      }
 
-      /* 标题 + 产量 上下两行居左, 产量(铜/小时) 独右 */
       .buildings-grid .title-group {
         flex-direction: column;
         align-items: flex-start;
@@ -452,7 +452,6 @@
         flex-shrink: 0;
       }
 
-      /* 升级按钮一行 */
       .buildings-grid .btn-row .btn {
         padding: 8px 4px;
         font-size: 12px;
