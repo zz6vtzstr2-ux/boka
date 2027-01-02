@@ -401,14 +401,68 @@
         flex-direction: column;
         overflow-x: hidden;
         overflow-y: auto;
-        max-height: 400px;
+        max-height: 480px;
+        gap: 10px;
       }
       .buildings-grid .slot {
         width: 100%;
-        height: auto;
-        aspect-ratio: 5 / 3;
+        /* 保持手机端 height: 480px，不设 aspect-ratio */
       }
     }
+
+@media (min-width: 768px) {
+  .user-panel {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+  .user-panel .user-row { flex: 1; }
+  .user-panel .output-row {
+    flex: 0 0 auto;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .buildings-grid .title-group {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .buildings-grid .building-title {
+    font-size: 13px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .buildings-grid .building-bonus {
+    font-size: 10px;
+    padding: 1px 5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .buildings-grid .building-output {
+    font-size: 11px;
+    padding: 4px 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 768px) {
+  .buildings-grid .btn-row .btn {
+    padding: 8px 4px;
+    font-size: 11px;
+    letter-spacing: 0;
+    text-indent: 0;
+    white-space: nowrap;
+  }
+}
     
   </style>
 </head>
@@ -446,7 +500,7 @@
     <div class="building b{{ b.bid }}">
       <div class="building-header">
         <div class="title-group">
-          <div class="building-title">{{ b.name }} Lv.{{ b.level }}</div>
+          <div class="building-title">{{ b.name }} Lv{{ b.level }}</div>
           <div class="building-bonus">产量 +{{ b.level }}%</div>
         </div>
         <span class="building-output">{{ b.output|round|int }}<span class="coin coin-copper"></span> / 小时</span>
