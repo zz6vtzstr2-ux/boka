@@ -315,9 +315,27 @@
     }
 
 @media (max-width: 767px) {
-  .sort-bar { flex-wrap: nowrap; gap: 6px; }
-  .sort-bar button { padding: 8px 10px; font-size: 13px; letter-spacing: 0; text-indent: 0; }
-  .search-input { flex: 1 1 0; min-width: 0; }
+  .sort-bar-row { gap: 0; }
+  .sort-bar {
+    flex: 1 1 auto;
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .sort-bar button {
+    flex: 0 0 auto;
+    padding: 8px 10px;
+    font-size: 13px;
+    letter-spacing: 1px;
+    text-indent: 1px;
+  }
+  .search-input {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
 }
     
   </style>
