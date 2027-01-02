@@ -148,6 +148,29 @@
         letter-spacing: 2px;
       }
     }
+
+@media (min-width: 768px) {
+  /* 三个榜标题不同颜色 */
+  .data-panel-single[data-mode="boka"] .data-panel-title { color: #5bb8e8; }
+  .data-panel-single[data-mode="challenge"] .data-panel-title { color: #5cb85c; }
+  .data-panel-single[data-mode="boss"] .data-panel-title { color: #b85a6a; }
+
+  /* 数据筛选 + 三筛选按钮一行 */
+  .panel:has(.filter-row) {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .panel:has(.filter-row) .panel-title {
+    margin-bottom: 0;
+    flex-shrink: 0;
+  }
+  .panel:has(.filter-row) .filter-row {
+    flex: 1;
+    margin-bottom: 0;
+  }
+}
+    
   </style>
 </head>
 <body>
