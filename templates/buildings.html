@@ -391,78 +391,76 @@
 
     @media (min-width: 768px) {
       .container { max-width: none; }
+
+      /* 建筑 5 列 */
       .buildings-grid {
         display: grid;
         grid-template-columns: repeat(5, 1fr);
         gap: 12px;
       }
       .buildings-grid .building { margin-bottom: 0; }
+
+      /* 用户面板: 打散, total_output 胶囊进左列, 一键领取到最右 */
+      .user-panel {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+      .user-panel .user-row { display: contents; }
+      .user-panel .output-row { display: contents; }
+      .user-panel .collect-btn {
+        order: 999;
+        margin-left: auto;
+      }
+
+      /* 槽位: 保持手机端 480px 高, 主副将上下滚 */
       .buildings-grid .slot-area {
         flex-direction: column;
         overflow-x: hidden;
         overflow-y: auto;
-        max-height: 480px;
+        max-height: 520px;
         gap: 10px;
       }
       .buildings-grid .slot {
         width: 100%;
-        /* 保持手机端 height: 480px，不设 aspect-ratio */
+        height: 480px;
+        aspect-ratio: auto;
+        flex-shrink: 0;
+      }
+
+      /* 标题 + 产量 上下两行居左, 产量(铜/小时) 独右 */
+      .buildings-grid .title-group {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        flex-wrap: nowrap;
+      }
+      .buildings-grid .building-title {
+        font-size: 16px;
+        letter-spacing: 1px;
+        white-space: nowrap;
+      }
+      .buildings-grid .building-bonus {
+        font-size: 12px;
+        padding: 1px 6px;
+      }
+      .buildings-grid .building-output {
+        font-size: 12px;
+        padding: 4px 8px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      /* 升级按钮一行 */
+      .buildings-grid .btn-row .btn {
+        padding: 8px 4px;
+        font-size: 12px;
+        letter-spacing: 0;
+        text-indent: 0;
+        white-space: nowrap;
       }
     }
-
-@media (min-width: 768px) {
-  .user-panel {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-  }
-  .user-panel .user-row { flex: 1; }
-  .user-panel .output-row {
-    flex: 0 0 auto;
-    margin-top: 0;
-    padding-top: 0;
-    border-top: none;
-  }
-}
-
-@media (min-width: 768px) {
-  .buildings-grid .title-group {
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: nowrap;
-  }
-  .buildings-grid .building-title {
-    font-size: 13px;
-    letter-spacing: 1px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .buildings-grid .building-bonus {
-    font-size: 10px;
-    padding: 1px 5px;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .buildings-grid .building-output {
-    font-size: 11px;
-    padding: 4px 8px;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-}
-
-@media (min-width: 768px) {
-  .buildings-grid .btn-row .btn {
-    padding: 8px 4px;
-    font-size: 11px;
-    letter-spacing: 0;
-    text-indent: 0;
-    white-space: nowrap;
-  }
-}
     
   </style>
 </head>
