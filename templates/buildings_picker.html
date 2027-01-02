@@ -303,10 +303,10 @@
     .search-input::placeholder { color: #aaa; }
 
     /* PC 端：铺满 + 一行 5 张 */
-    @media (min-width: 768px) {
-      .container { max-width: none; }
-      .card-grid { grid-template-columns: repeat(5, 1fr); gap: 16px; }
-    }
+@media (min-width: 768px) {
+  .container { max-width: none; }
+  .card-grid { grid-template-columns: repeat(4, 1fr); gap: 16px; }
+}
 
 @media (max-width: 767px) {
   .sort-bar {
