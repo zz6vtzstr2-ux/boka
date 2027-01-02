@@ -454,7 +454,6 @@
     @media (min-width: 768px) {
       .container { max-width: none; }
 
-      /* 个人信息 + 3 数据横排 */
       .panel:has(.stats-row) {
         display: flex;
         align-items: center;
@@ -473,44 +472,68 @@
       .panel:has(.stats-row) .stat-box {
         flex: 1;
         display: flex;
-        align-items: baseline;
+        align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 8px;
         padding: 10px;
       }
       .panel:has(.stats-row) .stat-box .lbl {
-        font-size: 14px;
+        font-size: 16px;
         margin-bottom: 0;
       }
       .panel:has(.stats-row) .stat-box .val {
-        font-size: 18px;
+        font-size: 22px;
       }
 
-      /* 卡组行: 卡 + 开始按钮 */
       .deck-row {
         display: flex;
-        align-items: stretch;
+        align-items: flex-end;
         gap: 16px;
       }
       .deck-area {
         flex: 1;
         min-height: 0;
         padding-top: 14px;
+        justify-content: center;
+        align-content: flex-start;
       }
       .deck-area .hero-card {
         width: 180px;
         height: 252px;
       }
+      .deck-area .hero-card .oval-wrap {
+        border-width: 6px;
+      }
+      .deck-area .hero-card .atk-orb,
+      .deck-area .hero-card .def-orb {
+        width: 40px;
+        height: 40px;
+        font-size: 16px;
+        border-width: 3px;
+        bottom: 30px;
+      }
+      .deck-area .hero-card .atk-orb { left: -6px; }
+      .deck-area .hero-card .def-orb { right: -6px; }
+      .deck-area .hero-card .card-name {
+        font-size: 18px;
+        bottom: 8px;
+      }
+      .deck-area .hero-card .stars {
+        font-size: 18px;
+        top: -20px;
+      }
 
       #startBtn {
-        flex: 0 0 84px;
-        height: 84px;
-        padding: 6px;
-        font-size: 15px;
-        line-height: 1.2;
-        letter-spacing: 2px;
-        text-indent: 0;
+        flex: 0 0 auto;
+        padding: 10px 24px;
+        font-size: 18px;
+        letter-spacing: 4px;
+        text-indent: 4px;
+        line-height: 1.4;
+        height: auto;
         white-space: normal;
+        align-self: flex-end;
+        margin-bottom: 4px;
       }
     }
   
