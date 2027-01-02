@@ -87,10 +87,62 @@
     .confirm-btns { display: flex; gap: 10px; }
     .confirm-btn { flex: 1; padding: 12px; border: none; border-radius: 12px; font-size: 15px; font-weight: bold; cursor: pointer; font-family: inherit; }
   
+    /* ===== PC 端：铺满 + 玩家 3 列 + 房间号/按钮单行 ===== */
     @media (min-width: 768px) {
       .container { max-width: none; }
+
+      /* 玩家列表：一行 3 个 + 竖线分隔 */
+      .player-list {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px 16px;
+      }
+      .player-item:nth-child(3n + 2),
+      .player-item:nth-child(3n) {
+        border-left: 1px solid #e8e0cc;
+        padding-left: 16px;
+      }
+
+      /* 房间号 + 链接 + 复制 一行（用 grid，不改 HTML） */
+      .panel:has(.room-code-big) {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 12px 16px;
+        align-items: center;
+      }
+      .panel:has(.room-code-big) .panel-title {
+        grid-column: 1 / -1;
+        margin-bottom: 0;
+      }
+      .panel:has(.room-code-big) .room-code-big {
+        grid-column: 1;
+        margin: 0;
+      }
+      .panel:has(.room-code-big) .copy-row {
+        grid-column: 2;
+        margin-bottom: 0;
+      }
+      .panel:has(.room-code-big) .ready-block {
+        grid-column: 1 / -1;
+      }
+
+      /* 所有按钮挤一行（含房主按钮和添加机器人） */
+      .ready-block {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .ready-block .btn-row { display: contents; }
+      .ready-block .btn-room {
+        flex: 1 1 0;
+        min-width: 110px;
+        padding: 12px 8px;
+        font-size: 14px;
+        letter-spacing: 1px;
+        text-indent: 1px;
+      }
     }
-  
+    
   </style>
 </head>
 <body>
@@ -103,10 +155,12 @@
     <!-- 板块1：房间号 + 操作按钮 -->
     <div class="panel" id="actionPanel">
       <div class="panel-title">房间号</div>
-      <div class="room-code-big" id="roomCode">{{ room_code }}</div>
-      <div class="copy-row">
-        <input class="copy-input" id="inviteUrl" value="{{ invite_url }}" readonly>
-        <button class="copy-btn" style="padding: 12px 24px; letter-spacing: 2px;" onclick="copyInvite()">复制</button>
+      <div class="room-code-row">
+        <div class="room-code-big" id="roomCode">{{ room_code }}</div>
+        <div class="copy-row">
+          <input class="copy-input" id="inviteUrl" value="{{ invite_url }}" readonly>
+          <button class="copy-btn" style="padding: 12px 24px; letter-spacing: 2px;" onclick="copyInvite()">复制</button>
+        </div>
       </div>
       <div class="ready-block">
         <div class="btn-row" id="readyBtnRow">
