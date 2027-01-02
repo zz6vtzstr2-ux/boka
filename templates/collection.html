@@ -426,11 +426,14 @@
       border: 1px solid #e8c8d0;
     }
   
-@media (min-width: 768px) {
-  .container { max-width: none; }
-  .card-grid { grid-template-columns: repeat(6, 1fr); gap: 16px; }
-  .top-sticky { padding: 16px 0 8px 0; margin: 0; }
-}
+    @media (min-width: 768px) {
+      .container { max-width: none; }
+      .card-grid { grid-template-columns: repeat(6, 1fr); gap: 16px; }
+      .top-sticky { padding: 16px 0 8px 0; margin: 0; }
+      .card-flip { max-width: none; }
+      .card-btns { max-width: none; }
+      .card-empty { max-width: none; }
+    }
   
   </style>
 </head>
