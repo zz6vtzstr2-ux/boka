@@ -309,9 +309,27 @@
     }
 
 @media (max-width: 767px) {
-  .sort-bar { flex-wrap: nowrap; gap: 4px; }
-  .sort-bar button { padding: 8px 4px; font-size: 12px; letter-spacing: 0; text-indent: 0; min-width: 0; }
-  .search-input { flex: 1 1 0; min-width: 0; padding: 8px 8px; font-size: 14px; }
+  .sort-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .sort-bar button {
+    padding: 8px 4px;
+    font-size: 12px;
+    letter-spacing: 0;
+    text-indent: 0;
+    min-width: 0;
+  }
+  .search-input {
+    grid-column: span 2;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    flex: none;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
 }
     
   </style>
